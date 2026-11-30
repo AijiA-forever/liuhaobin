@@ -275,11 +275,11 @@ presentation.slides.keep([]);
     color: C.inkSoft,
     alignment: "right",
   });
-  addMetric(slide, 66, 574, "41", "自动化测试通过", C.teal);
-  addMetric(slide, 260, 574, "2", "核心工作页", C.teal);
+  addMetric(slide, 66, 574, "52", "自动化测试通过", C.teal);
+  addMetric(slide, 260, 574, "3", "核心工作页", C.teal);
   addMetric(slide, 454, 574, "0", "第三方运行依赖", C.teal);
   slide.speakerNotes.text =
-    "这一页只讲结果：产品聚焦对话和提醒，保留 41 个测试保证核心链路。";
+    "这一页只讲结果：产品聚焦对话、提醒和学习舱，保留 52 个测试保证核心链路。";
 }
 
 // 03 New practical capabilities
@@ -287,44 +287,65 @@ presentation.slides.keep([]);
   const slide = addBaseSlide(
     presentation,
     3,
-    "02 / Useful features",
-    "删掉无效入口后，新增两项真正节省时间的提醒能力",
-    "前两次已完成调研和设计；本轮把精力从展示工具清单转向处理用户在校园里的真实信息负担。",
+    "02 / Learning studio",
+    "从提醒延伸到学习闭环：计划、复习、考试和论文",
+    "四项能力共享同一套学习数据，用户不必在四个孤立工具之间来回搬运内容。",
   );
   await addPng(
     slide,
-    "06-通知智能拆解.png",
-    {left: 66, top: 208, width: 538, height: 292},
-    "粘贴群通知后预览多条提醒",
+    "08-学习舱-今日计划.png",
+    {left: 66, top: 190, width: 266, height: 166},
+    "学习舱今日计划",
   );
   await addPng(
     slide,
-    "07-冲突检测.png",
-    {left: 646, top: 208, width: 538, height: 292},
-    "新增提醒时显示课程冲突和建议时间",
+    "09-课程复习.png",
+    {left: 350, top: 190, width: 266, height: 166},
+    "课程复习与复习卡",
   );
-  addText(slide, "群通知智能拆解", {left: 68, top: 518, width: 520, height: 32}, {
-    fontSize: "20pt",
-    bold: true,
+  await addPng(
+    slide,
+    "10-考试冲刺.png",
+    {left: 634, top: 190, width: 266, height: 166},
+    "考试冲刺计划",
+  );
+  await addPng(
+    slide,
+    "11-论文阅读.png",
+    {left: 918, top: 190, width: 266, height: 166},
+    "论文阅读提纲",
+  );
+  const features = [
+    ["A / 今日计划", "按截止时间、优先级和可用时长生成分段任务"],
+    ["B / 课程复习", "笔记生成摘要、关键词和间隔复习卡"],
+    ["C / 考试冲刺", "按考试日期和章节拆分每日复习任务"],
+    ["G / 论文阅读", "摘要整理为问题、方法、结果和结论"],
+  ];
+  features.forEach(([title, detail], index) => {
+    const x = 66 + index * 284;
+    addText(slide, title, {left: x, top: 378, width: 266, height: 32}, {
+      fontSize: "17pt",
+      bold: true,
+    });
+    addText(slide, detail, {left: x, top: 418, width: 258, height: 82}, {
+      fontSize: "11.5pt",
+      color: C.inkSoft,
+      lineSpacing: 1.35,
+    });
   });
-  addText(slide, "粘贴一整段通知，自动识别多件事和时间，确认后一次加入。", {
-    left: 68,
-    top: 558,
-    width: 516,
-    height: 58,
-  }, {fontSize: "12pt", color: C.inkSoft, lineSpacing: 1.3});
-  addText(slide, "冲突检测与顺延建议", {left: 648, top: 518, width: 520, height: 32}, {
-    fontSize: "20pt",
+  addText(slide, "共享数据：任务、笔记、复习记录、考试和论文都保存在本地 SQLite。", {
+    left: 66,
+    top: 555,
+    width: 1118,
+    height: 38,
+  }, {
+    fontSize: "15pt",
     bold: true,
+    color: C.teal,
+    alignment: "center",
   });
-  addText(slide, "与已有提醒或课程重叠时直接提示，并给出最近的可用时间。", {
-    left: 648,
-    top: 558,
-    width: 516,
-    height: 58,
-  }, {fontSize: "12pt", color: C.inkSoft, lineSpacing: 1.3});
   slide.speakerNotes.text =
-    "两项新增功能：群通知智能拆解和冲突检测。它们直接减少手工录入和日程撞车，不依赖硬件。";
+    "A+B+C+G 学习舱：任务计划、课程复习、考试冲刺和论文阅读。四项共享数据，不是孤立页面。";
 }
 
 // 04 Team division and workload
@@ -383,8 +404,8 @@ presentation.slides.keep([]);
   );
   const rows = [
     ["阶段", "日期", "核心任务", "里程碑"],
-    ["Day 1-3", "11.30-12.02", "提醒闭环、接口与工具联动", "核心链路可运行"],
-    ["Day 4-6", "12.03-12.05", "语音、主动播报、安全和界面", "可完整演示"],
+    ["Day 1-3", "11.30-12.02", "提醒闭环、通知导入、任务计划", "核心链路可运行"],
+    ["Day 4-6", "12.03-12.05", "课程复习、考试冲刺、论文阅读和语音", "学习闭环可演示"],
     ["Day 7-10", "12.06-12.09", "中期评审、部署和 A1-A10", "端到端回归"],
     ["Day 11-14", "12.10-12.13", "回归、冻结、总结、Release", "Alpha 发布"],
   ];
@@ -402,7 +423,7 @@ presentation.slides.keep([]);
   table.rows[0].height = 44;
   for (let row = 1; row < rows.length; row += 1) table.rows[row].height = 61;
   const milestones = [
-    ["基线", "2 核心页 + 41 测试", C.orange],
+    ["基线", "3 核心页 + 52 测试", C.orange],
     ["Day 7", "中期回归", C.teal],
     ["Day 10", "A1-A10 验收", C.teal],
     ["Day 14", "最终 Release", C.orange],
@@ -542,13 +563,13 @@ presentation.slides.keep([]);
     presentation,
     8,
     "07 / Architecture",
-    "实际架构：复用四个模块，当前新增调度与浏览器语音",
-    "服务端只使用 Python 3.8+ 标准库；前端只保留对话和提醒两个可操作页面。硬件后续再接入。",
+    "实际架构：复用四个模块，新增调度、语音与学习舱",
+    "服务端只使用 Python 3.8+ 标准库；前端保留对话、提醒、学习舱三个可操作页面。硬件后续再接入。",
   );
   const colX = [115, 360, 605, 850, 1082];
   const boxes = [
     ["用户 / 浏览器", "文字 · 语音 · 弹窗", C.tealPale, C.teal],
-    ["Web UI", "对话 / 提醒两页", C.card, C.line],
+    ["Web UI", "对话 / 提醒 / 学习舱", C.card, C.line],
     ["Agent + Planner", "意图识别与后台记忆", C.card, C.line],
     ["Scheduler", "扫描与周期重排", "#FFF4EC", C.orange],
     ["SQLite + API", "持久化与事件推送", C.card, C.line],
@@ -582,6 +603,7 @@ presentation.slides.keep([]);
     ["Memory", "20 轮 + 长期事实", "复用"],
     ["Scheduler", "周期重排 / 冲突建议", "新增"],
     ["Voice", "浏览器 ASR / TTS", "新增"],
+    ["StudyStore", "计划 / 复习 / 考试 / 论文", "新增"],
     ["Device", "核心稳定后再接入", "后续"],
   ];
   services.forEach(([title, detail, tag], index) => {
@@ -604,7 +626,7 @@ presentation.slides.keep([]);
     });
   });
   slide.speakerNotes.text =
-    "架构页。当前只新增 Scheduler 和 Voice；工具不再单独展示，Device 明确后续再做。";
+    "架构页。当前新增 Scheduler、Voice 和 StudyStore；工具不再单独展示，Device 后续再做。";
 }
 
 // 09 Stack and deployment
@@ -686,7 +708,7 @@ presentation.slides.keep([]);
   );
   const rows = [
     ["问题", "根因", "解决与证据"],
-    ["页面多但不可操作", "工具页只能看清单，记忆页缺少日常操作", "只保留对话和提醒，记忆后台生效"],
+    ["页面多但不可操作", "工具页只能看清单，记忆页缺少日常操作", "删除两个页面，新增学习舱"],
     ["工具数量易膨胀", "提醒增删查改若都做工具会破坏 10 个口径", "提醒作为核心服务；仅新增 schedule_query"],
     ["语音失败会中断", "ASR 依赖浏览器与网络", "识别失败自动回到文字输入"],
     ["周期提醒重复触发", "扫描与时间推进没有测试控制", "注入 now，覆盖 daily / interval 重排"],
@@ -724,14 +746,14 @@ presentation.slides.keep([]);
     "测试先覆盖最容易出错的边界，再做演示",
     "测试工具为 Python unittest、PowerShell 一键验收和 Playwright 真实页面检查。",
   );
-  addMetric(slide, 70, 164, "41", "自动化测试全部通过", C.teal);
-  addMetric(slide, 250, 164, "2", "核心页面可操作", C.teal);
+  addMetric(slide, 70, 164, "52", "自动化测试全部通过", C.teal);
+  addMetric(slide, 250, 164, "3", "核心页面可操作", C.teal);
   addMetric(slide, 430, 164, "0", "第三方运行依赖", C.teal);
   slide.charts.add("bar", {
     position: { left: 690, top: 176, width: 480, height: 400 },
-    categories: ["交互接口", "意图解析", "提醒调度", "网页集成"],
-    series: [{ name: "测试数", values: [5, 16, 11, 9], fill: C.orange }],
-    title: "41 个测试的覆盖分布",
+    categories: ["端到端", "意图解析", "调度与冲突", "学习与网页"],
+    series: [{ name: "测试数", values: [5, 16, 11, 20], fill: C.orange }],
+    title: "52 个测试的覆盖分布",
     titleTextStyle: { typeface: FONT, fontSize: 14, bold: true, color: C.ink },
     barOptions: { direction: "bar", grouping: "clustered", gapWidth: 44 },
     hasLegend: false,
@@ -772,7 +794,7 @@ presentation.slides.keep([]);
     height: 30,
   }, { fontSize: "11pt", bold: true, color: C.teal });
   slide.speakerNotes.text =
-    "测试页。41 个通过是当前事实，不声称覆盖率 100%，也不声称硬件已经接入。";
+    "测试页。52 个通过是当前事实，不声称覆盖率 100%，也不声称硬件已经接入。";
 }
 
 // 12 Acceptance matrix
@@ -888,14 +910,14 @@ presentation.slides.keep([]);
     bold: true,
     color: "#FFD4BE",
   });
-  addText(slide, "验收脚本：41 个测试通过，核心流程可运行\n启动脚本：127.0.0.1:8765，直接进入作品演示", {
+  addText(slide, "验收脚本：52 个测试通过，核心流程可运行\n启动脚本：127.0.0.1:8765，直接进入作品演示", {
     left: 74,
     top: 294,
     width: 760,
     height: 110,
   }, { fontSize: "17pt", color: "#D9E6E1", lineSpacing: 1.45 });
   addCard(slide, 72, 466, 760, 100, "#263B35", "#45665B");
-  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.4", {
+  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.5", {
     left: 94,
     top: 486,
     width: 710,

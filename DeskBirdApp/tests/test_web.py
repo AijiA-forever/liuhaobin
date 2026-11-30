@@ -47,7 +47,7 @@ class WebServerTest(unittest.TestCase):
         status, data = self.request("/api/status")
         self.assertEqual(200, status)
         self.assertEqual(10, data["tools"])
-        self.assertEqual("0.1.0-alpha.4", data["version"])
+        self.assertEqual("0.1.0-alpha.5", data["version"])
         self.assertEqual(0, data["latest_event_id"])
 
     def test_index_is_served(self):
@@ -129,6 +129,85 @@ class WebServerTest(unittest.TestCase):
         self.assertEqual(201, status)
         self.assertEqual(2, len(data["created"]))
         self.assertEqual(2, len(self.state.scheduler.list("pending")))
+
+    def test_study_overview(self):
+        status, data = self.request("/api/study/overview")
+        self.assertEqual(200, status)
+        self.assertEqual([], data["tasks"])
+        self.assertEqual([], data["papers"])
+
+    def test_create_task_and_generate_plan(self):
+        _, created = self.request(
+            "/api/study/tasks",
+            "POST",
+            {
+                "title": "复习数据库",
+                "course": "数据库",
+                "due_at": "2026-12-01 20:00",
+                "estimated_minutes": 60,
+                "priority": 3,
+            },
+        )
+        self.assertTrue(created["task"]["task_id"])
+        _, plan = self.request(
+            "/api/study/plan",
+            "POST",
+            {
+                "day": "2026-12-01",
+                "start_time": "19:00",
+                "end_time": "21:00",
+            },
+        )
+        self.assertEqual("复习数据库", plan["blocks"][0]["title"])
+
+    def test_create_note_and_get_review_cards(self):
+        _, created = self.request(
+            "/api/study/notes",
+            "POST",
+            {
+                "title": "软件测试",
+                "course": "软件工程",
+                "content": "黑盒测试关注输入输出。白盒测试关注代码结构。",
+            },
+        )
+        self.assertTrue(created["note"]["note_id"])
+        _, overview = self.request("/api/study/overview")
+        self.assertGreaterEqual(len(overview["cards"]), 1)
+
+    def test_generate_exam_tasks(self):
+        _, created = self.request(
+            "/api/study/exams",
+            "POST",
+            {
+                "name": "软件测试考试",
+                "course": "软件工程",
+                "exam_at": "2026-12-05 09:00",
+                "scope": "基础，黑盒，白盒",
+                "daily_minutes": 60,
+            },
+        )
+        _, tasks = self.request(
+            "/api/study/exams/{}/generate".format(
+                created["exam"]["exam_id"]
+            ),
+            "POST",
+            {},
+        )
+        self.assertGreaterEqual(len(tasks["tasks"]), 1)
+
+    def test_create_paper(self):
+        status, data = self.request(
+            "/api/study/papers",
+            "POST",
+            {
+                "title": "示例论文",
+                "abstract": "针对问题，本文提出新方法。实验结果表明准确率提高。",
+                "authors": "张三",
+                "year": "2026",
+            },
+        )
+        self.assertEqual(201, status)
+        self.assertIn("方法：", data["paper"]["outline"])
 
 
 if __name__ == "__main__":

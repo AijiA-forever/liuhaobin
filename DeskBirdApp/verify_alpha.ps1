@@ -95,6 +95,13 @@ try {
   if (@($conflict.conflicts).Count -eq 0) {
     throw "Conflict detection check failed"
   }
+
+  $study = Invoke-RestMethod `
+    "http://127.0.0.1:8766/api/study/overview" `
+    -TimeoutSec 3
+  if ($null -eq $study.tasks) {
+    throw "Study overview check failed"
+  }
   Write-Host "Verification passed"
 } finally {
   Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue

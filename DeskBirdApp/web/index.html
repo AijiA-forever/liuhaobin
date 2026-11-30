@@ -18,6 +18,7 @@
       <nav>
         <button class="nav active" data-view="home"><span>01</span>对话</button>
         <button class="nav" data-view="schedule"><span>02</span>提醒</button>
+        <button class="nav" data-view="study"><span>03</span>学习舱</button>
       </nav>
       <div class="rail-note">
         <span class="signal"></span>
@@ -105,6 +106,85 @@
           <div class="schedule-grid" id="schedule-grid"></div>
         </div>
       </section>
+
+      <section class="view" id="view-study">
+        <div class="wide-panel study-panel">
+          <div class="section-head">
+            <div><span class="label">学习</span><h2>把任务、复习、考试和阅读放到一个地方</h2></div>
+          </div>
+          <div class="segmented study-tabs" id="study-tabs">
+            <button class="active" data-study-tab="plan">今日计划</button>
+            <button data-study-tab="knowledge">课程复习</button>
+            <button data-study-tab="exam">考试冲刺</button>
+            <button data-study-tab="reading">论文阅读</button>
+          </div>
+
+          <div class="study-pane active" id="study-pane-plan">
+            <form class="study-form" id="task-form">
+              <label>学习任务<input name="title" required placeholder="复习数据库第三章"></label>
+              <label>课程<input name="course" placeholder="数据库原理"></label>
+              <label>截止时间<input name="due_at" type="datetime-local" required></label>
+              <label>预计分钟<input name="estimated_minutes" type="number" min="10" value="45" required></label>
+              <label>优先级
+                <select name="priority">
+                  <option value="1">高</option>
+                  <option value="2" selected>中</option>
+                  <option value="3">低</option>
+                </select>
+              </label>
+              <button class="primary" type="submit">加入任务</button>
+            </form>
+            <div class="study-toolbar">
+              <label>日期<input id="plan-day" type="date"></label>
+              <label>开始<input id="plan-start" type="time" value="19:00"></label>
+              <label>结束<input id="plan-end" type="time" value="22:00"></label>
+              <button class="ghost" id="generate-plan">生成今日计划</button>
+            </div>
+            <div class="study-columns">
+              <div><h3>自动计划</h3><div class="study-list" id="plan-list"></div></div>
+              <div><h3>待完成任务</h3><div class="study-list" id="task-list"></div></div>
+            </div>
+          </div>
+
+          <div class="study-pane" id="study-pane-knowledge">
+            <form class="study-form knowledge-form" id="note-form">
+              <label>笔记标题<input name="title" required placeholder="数据库事务"></label>
+              <label>课程<input name="course" placeholder="数据库原理"></label>
+              <label class="full">课程内容<textarea name="content" rows="7" required placeholder="粘贴本节课笔记或知识点。"></textarea></label>
+              <button class="primary" type="submit">生成摘要和复习卡</button>
+            </form>
+            <div class="study-columns">
+              <div><h3>课程笔记</h3><div class="study-list" id="note-list"></div></div>
+              <div><h3>今日复习卡</h3><div class="study-list" id="card-list"></div></div>
+            </div>
+          </div>
+
+          <div class="study-pane" id="study-pane-exam">
+            <form class="study-form" id="exam-form">
+              <label>考试名称<input name="name" required placeholder="软件测试考试"></label>
+              <label>课程<input name="course" placeholder="软件工程"></label>
+              <label>考试时间<input name="exam_at" type="datetime-local" required></label>
+              <label>复习范围<input name="scope" required placeholder="基础、黑盒、白盒、性能"></label>
+              <label>每日分钟<input name="daily_minutes" type="number" min="30" value="90"></label>
+              <button class="primary" type="submit">添加考试</button>
+            </form>
+            <div class="study-list exam-list" id="exam-list"></div>
+          </div>
+
+          <div class="study-pane" id="study-pane-reading">
+            <form class="study-form reading-form" id="paper-form">
+              <label>论文标题<input name="title" required></label>
+              <label>作者<input name="authors"></label>
+              <label>会议/期刊<input name="venue"></label>
+              <label>年份<input name="year"></label>
+              <label class="full">摘要<textarea name="abstract" rows="5" required></textarea></label>
+              <label class="full">自己的笔记<textarea name="notes" rows="3"></textarea></label>
+              <button class="primary" type="submit">生成结构化阅读卡</button>
+            </form>
+            <div class="study-list paper-list" id="paper-list"></div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -160,5 +240,6 @@
 
   <div class="toast hidden" id="toast"></div>
   <script src="/app.js"></script>
+  <script src="/study.js"></script>
 </body>
 </html>
