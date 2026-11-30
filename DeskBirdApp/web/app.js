@@ -129,7 +129,7 @@ function renderHomeReminders() {
     return;
   }
   pending.slice(0, 5).forEach((reminder) => {
-    list.appendChild(reminderCard(reminder));
+    list.appendChild(reminderCard(reminder, false));
   });
   $("#next-reminder").textContent = pending[0].remind_at;
 }
@@ -377,8 +377,6 @@ function setupEvents() {
     }
   };
   $("#open-modal").onclick = openModal;
-  $("#open-modal-2").onclick = openModal;
-  $("#open-import-home").onclick = openImportModal;
   $("#open-import").onclick = openImportModal;
   $("#close-import").onclick = closeImportModal;
   $("#close-modal").onclick = () => $("#reminder-modal").classList.add("hidden");

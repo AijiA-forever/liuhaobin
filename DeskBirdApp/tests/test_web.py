@@ -47,7 +47,7 @@ class WebServerTest(unittest.TestCase):
         status, data = self.request("/api/status")
         self.assertEqual(200, status)
         self.assertEqual(10, data["tools"])
-        self.assertEqual("0.1.0-alpha.5", data["version"])
+        self.assertEqual("0.1.0-alpha.6", data["version"])
         self.assertEqual(0, data["latest_event_id"])
 
     def test_index_is_served(self):
@@ -55,6 +55,16 @@ class WebServerTest(unittest.TestCase):
         with urllib.request.urlopen(request, timeout=3) as response:
             body = response.read().decode("utf-8")
         self.assertIn("报时鸟", body)
+        self.assertIn('src="/time.js"', body)
+        self.assertIn('src="/knowledge.js"', body)
+        self.assertIn('src="/reading.js"', body)
+
+    def test_domain_scripts_are_served(self):
+        for name in ("time.js", "knowledge.js", "reading.js"):
+            request = urllib.request.Request(self.base + "/" + name)
+            with urllib.request.urlopen(request, timeout=3) as response:
+                self.assertEqual(200, response.status)
+                self.assertIn(b"/api/", response.read())
 
     def test_chat_endpoint(self):
         status, data = self.request(
@@ -130,15 +140,21 @@ class WebServerTest(unittest.TestCase):
         self.assertEqual(2, len(data["created"]))
         self.assertEqual(2, len(self.state.scheduler.list("pending")))
 
-    def test_study_overview(self):
-        status, data = self.request("/api/study/overview")
+    def test_learning_domain_overviews(self):
+        status, time_data = self.request("/api/time/overview")
         self.assertEqual(200, status)
-        self.assertEqual([], data["tasks"])
-        self.assertEqual([], data["papers"])
+        self.assertEqual({"reminders", "tasks", "exams"}, set(time_data))
+        self.assertEqual([], time_data["tasks"])
+        _, knowledge_data = self.request("/api/knowledge/overview")
+        self.assertEqual({"notes", "cards"}, set(knowledge_data))
+        self.assertEqual([], knowledge_data["notes"])
+        _, reading_data = self.request("/api/reading/overview")
+        self.assertEqual({"papers"}, set(reading_data))
+        self.assertEqual([], reading_data["papers"])
 
     def test_create_task_and_generate_plan(self):
         _, created = self.request(
-            "/api/study/tasks",
+            "/api/time/tasks",
             "POST",
             {
                 "title": "复习数据库",
@@ -150,7 +166,7 @@ class WebServerTest(unittest.TestCase):
         )
         self.assertTrue(created["task"]["task_id"])
         _, plan = self.request(
-            "/api/study/plan",
+            "/api/time/plan",
             "POST",
             {
                 "day": "2026-12-01",
@@ -162,7 +178,7 @@ class WebServerTest(unittest.TestCase):
 
     def test_create_note_and_get_review_cards(self):
         _, created = self.request(
-            "/api/study/notes",
+            "/api/knowledge/notes",
             "POST",
             {
                 "title": "软件测试",
@@ -171,12 +187,12 @@ class WebServerTest(unittest.TestCase):
             },
         )
         self.assertTrue(created["note"]["note_id"])
-        _, overview = self.request("/api/study/overview")
+        _, overview = self.request("/api/knowledge/overview")
         self.assertGreaterEqual(len(overview["cards"]), 1)
 
     def test_generate_exam_tasks(self):
         _, created = self.request(
-            "/api/study/exams",
+            "/api/time/exams",
             "POST",
             {
                 "name": "软件测试考试",
@@ -187,7 +203,7 @@ class WebServerTest(unittest.TestCase):
             },
         )
         _, tasks = self.request(
-            "/api/study/exams/{}/generate".format(
+            "/api/time/exams/{}/generate".format(
                 created["exam"]["exam_id"]
             ),
             "POST",
@@ -197,7 +213,7 @@ class WebServerTest(unittest.TestCase):
 
     def test_create_paper(self):
         status, data = self.request(
-            "/api/study/papers",
+            "/api/reading/papers",
             "POST",
             {
                 "title": "示例论文",

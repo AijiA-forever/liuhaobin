@@ -12,8 +12,11 @@ from urllib.parse import parse_qs, urlparse
 
 from app import APP_ROOT, APP_VERSION, create_agent
 from conflict import ConflictChecker
+from knowledge_hub import KnowledgeStore
 from notice_parser import NoticeParser
-from study_hub import StudyError, StudyStore
+from reading_hub import ReadingStore
+from study_common import DomainError
+from time_hub import TimeStore
 
 
 WEB_ROOT = os.path.join(APP_ROOT, "web")
@@ -27,9 +30,12 @@ class AppState:
         self.scheduler = agent.scheduler
         self.notice_parser = NoticeParser()
         self.conflicts = ConflictChecker(self.scheduler)
-        self.study = StudyStore(
-            os.path.join(os.path.dirname(self.scheduler.db_path), "study_hub.db")
+        learning_db = os.path.join(
+            os.path.dirname(self.scheduler.db_path), "study_hub.db"
         )
+        self.time_store = TimeStore(learning_db)
+        self.knowledge_store = KnowledgeStore(learning_db)
+        self.reading_store = ReadingStore(learning_db)
         self.clock = clock or datetime.datetime.now
         self._events = []
         self._next_event_id = 1
@@ -107,16 +113,25 @@ def create_server(state, host="127.0.0.1", port=0):
             if path == "/api/memory":
                 self._json({"facts": self.app_state.agent.memory.recall()})
                 return
-            if path == "/api/study/overview":
+            if path == "/api/time/overview":
                 self._json(
                     {
-                        "tasks": self.app_state.study.list_tasks("pending"),
-                        "notes": self.app_state.study.list_notes(),
-                        "cards": self.app_state.study.due_cards(),
-                        "exams": self.app_state.study.list_exams(),
-                        "papers": self.app_state.study.list_papers(),
+                        "reminders": self.app_state.scheduler.list("pending"),
+                        "tasks": self.app_state.time_store.list_tasks("pending"),
+                        "exams": self.app_state.time_store.list_exams(),
                     }
                 )
+                return
+            if path == "/api/knowledge/overview":
+                self._json(
+                    {
+                        "notes": self.app_state.knowledge_store.list_notes(),
+                        "cards": self.app_state.knowledge_store.due_cards(),
+                    }
+                )
+                return
+            if path == "/api/reading/overview":
+                self._json({"papers": self.app_state.reading_store.list_papers()})
                 return
             if path == "/":
                 self._file("index.html", "text/html; charset=utf-8")
@@ -124,8 +139,14 @@ def create_server(state, host="127.0.0.1", port=0):
             if path == "/app.js":
                 self._file("app.js", "application/javascript; charset=utf-8")
                 return
-            if path == "/study.js":
-                self._file("study.js", "application/javascript; charset=utf-8")
+            if path == "/time.js":
+                self._file("time.js", "application/javascript; charset=utf-8")
+                return
+            if path == "/knowledge.js":
+                self._file("knowledge.js", "application/javascript; charset=utf-8")
+                return
+            if path == "/reading.js":
+                self._file("reading.js", "application/javascript; charset=utf-8")
                 return
             if path == "/styles.css":
                 self._file("styles.css", "text/css; charset=utf-8")
@@ -205,8 +226,8 @@ def create_server(state, host="127.0.0.1", port=0):
                     self.app_state.agent.reset()
                     self._json({"ok": True})
                     return
-                if path == "/api/study/tasks":
-                    task = self.app_state.study.add_task(
+                if path == "/api/time/tasks":
+                    task = self.app_state.time_store.add_task(
                         body.get("title"),
                         body.get("due_at"),
                         body.get("course", ""),
@@ -215,24 +236,24 @@ def create_server(state, host="127.0.0.1", port=0):
                     )
                     self._json({"task": task}, status=201)
                     return
-                if path == "/api/study/plan":
-                    blocks = self.app_state.study.build_daily_plan(
+                if path == "/api/time/plan":
+                    blocks = self.app_state.time_store.build_daily_plan(
                         body.get("day"),
                         body.get("start_time", "19:00"),
                         body.get("end_time", "22:00"),
                     )
                     self._json({"blocks": blocks})
                     return
-                if path == "/api/study/notes":
-                    note = self.app_state.study.add_note(
+                if path == "/api/knowledge/notes":
+                    note = self.app_state.knowledge_store.add_note(
                         body.get("title"),
                         body.get("content"),
                         body.get("course", ""),
                     )
                     self._json({"note": note}, status=201)
                     return
-                if path == "/api/study/exams":
-                    exam = self.app_state.study.add_exam(
+                if path == "/api/time/exams":
+                    exam = self.app_state.time_store.add_exam(
                         body.get("name"),
                         body.get("exam_at"),
                         body.get("scope"),
@@ -241,8 +262,8 @@ def create_server(state, host="127.0.0.1", port=0):
                     )
                     self._json({"exam": exam}, status=201)
                     return
-                if path == "/api/study/papers":
-                    paper = self.app_state.study.add_paper(
+                if path == "/api/reading/papers":
+                    paper = self.app_state.reading_store.add_paper(
                         body.get("title"),
                         body.get("abstract"),
                         body.get("authors", ""),
@@ -252,9 +273,9 @@ def create_server(state, host="127.0.0.1", port=0):
                     )
                     self._json({"paper": paper}, status=201)
                     return
-                task_match = re.fullmatch(r"/api/study/tasks/(\d+)/done", path)
+                task_match = re.fullmatch(r"/api/time/tasks/(\d+)/done", path)
                 if task_match:
-                    changed = self.app_state.study.complete_task(
+                    changed = self.app_state.time_store.complete_task(
                         int(task_match.group(1))
                     )
                     if not changed:
@@ -263,10 +284,10 @@ def create_server(state, host="127.0.0.1", port=0):
                     self._json({"ok": True})
                     return
                 card_match = re.fullmatch(
-                    r"/api/study/cards/(\d+)/answer", path
+                    r"/api/knowledge/cards/(\d+)/answer", path
                 )
                 if card_match:
-                    card = self.app_state.study.answer_card(
+                    card = self.app_state.knowledge_store.answer_card(
                         int(card_match.group(1)), bool(body.get("correct"))
                     )
                     if card is None:
@@ -275,24 +296,24 @@ def create_server(state, host="127.0.0.1", port=0):
                     self._json({"card": card})
                     return
                 exam_match = re.fullmatch(
-                    r"/api/study/exams/(\d+)/generate", path
+                    r"/api/time/exams/(\d+)/generate", path
                 )
                 if exam_match:
-                    tasks = self.app_state.study.generate_exam_tasks(
+                    tasks = self.app_state.time_store.generate_exam_tasks(
                         int(exam_match.group(1))
                     )
                     self._json({"tasks": tasks}, status=201)
                     return
                 paper_match = re.fullmatch(
-                    r"/api/study/papers/(\d+)/status", path
+                    r"/api/reading/papers/(\d+)/status", path
                 )
                 if paper_match:
-                    paper = self.app_state.study.set_paper_status(
+                    paper = self.app_state.reading_store.set_paper_status(
                         int(paper_match.group(1)), body.get("status")
                     )
                     self._json({"paper": paper})
                     return
-            except (StudyError, ValueError, TypeError) as error:
+            except (DomainError, ValueError, TypeError) as error:
                 self._json({"error": str(error)}, status=400)
                 return
             self._json({"error": "not found"}, status=404)

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>报时鸟 DeskBird</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -17,12 +18,13 @@
       </div>
       <nav>
         <button class="nav active" data-view="home"><span>01</span>对话</button>
-        <button class="nav" data-view="schedule"><span>02</span>提醒</button>
-        <button class="nav" data-view="study"><span>03</span>学习舱</button>
+        <button class="nav" data-view="time"><span>02</span>时间</button>
+        <button class="nav" data-view="knowledge"><span>03</span>知识</button>
+        <button class="nav" data-view="reading"><span>04</span>阅读</button>
       </nav>
       <div class="rail-note">
         <span class="signal"></span>
-        <p><strong id="mode">离线模式</strong><br>只展示真正可操作的对话与提醒</p>
+        <p><strong id="mode">离线模式</strong><br>对话负责发起，时间管理任务与提醒</p>
       </div>
     </aside>
 
@@ -59,7 +61,6 @@
             <button data-prompt="明晚 8 点提醒我交软工作业">明晚交作业</button>
             <button data-prompt="半小时后提醒我喝水">半小时后提醒</button>
             <button data-prompt="每天 21:00 提醒我背单词">每天背单词</button>
-            <button id="open-import-home">粘贴群通知</button>
           </div>
           <form class="composer" id="chat-form">
             <button class="mic" id="mic" type="button" aria-label="语音输入">
@@ -71,8 +72,7 @@
         </div>
         <aside class="today">
           <div class="section-head compact">
-            <div><span class="label">接下来</span><h2>今日提醒</h2></div>
-            <button class="icon-button" id="open-modal" aria-label="新增提醒">＋</button>
+            <div><span class="label">摘要</span><h2>接下来</h2></div>
           </div>
           <div class="reminder-list" id="reminder-list"></div>
           <div class="voice-card">
@@ -84,13 +84,13 @@
         </aside>
       </section>
 
-      <section class="view" id="view-schedule">
-        <div class="wide-panel">
+      <section class="view" id="view-time">
+        <div class="wide-panel study-panel">
           <div class="section-head">
-            <div><span class="label">日程</span><h2>提醒中心</h2></div>
+            <div><span class="label">时间域</span><h2>提醒、学习任务和考试冲刺</h2></div>
             <div class="head-actions">
               <button class="ghost" id="open-import">导入通知</button>
-              <button class="primary" id="open-modal-2">新增提醒</button>
+              <button class="primary" id="open-modal">新增提醒</button>
             </div>
           </div>
           <div class="reminder-overview" id="reminder-overview">
@@ -104,22 +104,11 @@
             <button data-status="done">已完成</button>
           </div>
           <div class="schedule-grid" id="schedule-grid"></div>
-        </div>
-      </section>
 
-      <section class="view" id="view-study">
-        <div class="wide-panel study-panel">
-          <div class="section-head">
-            <div><span class="label">学习</span><h2>把任务、复习、考试和阅读放到一个地方</h2></div>
-          </div>
-          <div class="segmented study-tabs" id="study-tabs">
-            <button class="active" data-study-tab="plan">今日计划</button>
-            <button data-study-tab="knowledge">课程复习</button>
-            <button data-study-tab="exam">考试冲刺</button>
-            <button data-study-tab="reading">论文阅读</button>
-          </div>
-
-          <div class="study-pane active" id="study-pane-plan">
+          <div class="domain-section">
+            <div class="section-head compact">
+              <div><span class="label">学习任务</span><h2>自动生成今日计划</h2></div>
+            </div>
             <form class="study-form" id="task-form">
               <label>学习任务<input name="title" required placeholder="复习数据库第三章"></label>
               <label>课程<input name="course" placeholder="数据库原理"></label>
@@ -146,20 +135,10 @@
             </div>
           </div>
 
-          <div class="study-pane" id="study-pane-knowledge">
-            <form class="study-form knowledge-form" id="note-form">
-              <label>笔记标题<input name="title" required placeholder="数据库事务"></label>
-              <label>课程<input name="course" placeholder="数据库原理"></label>
-              <label class="full">课程内容<textarea name="content" rows="7" required placeholder="粘贴本节课笔记或知识点。"></textarea></label>
-              <button class="primary" type="submit">生成摘要和复习卡</button>
-            </form>
-            <div class="study-columns">
-              <div><h3>课程笔记</h3><div class="study-list" id="note-list"></div></div>
-              <div><h3>今日复习卡</h3><div class="study-list" id="card-list"></div></div>
+          <div class="domain-section">
+            <div class="section-head compact">
+              <div><span class="label">考试冲刺</span><h2>按考试日期拆分复习任务</h2></div>
             </div>
-          </div>
-
-          <div class="study-pane" id="study-pane-exam">
             <form class="study-form" id="exam-form">
               <label>考试名称<input name="name" required placeholder="软件测试考试"></label>
               <label>课程<input name="course" placeholder="软件工程"></label>
@@ -170,19 +149,42 @@
             </form>
             <div class="study-list exam-list" id="exam-list"></div>
           </div>
+        </div>
+      </section>
 
-          <div class="study-pane" id="study-pane-reading">
-            <form class="study-form reading-form" id="paper-form">
-              <label>论文标题<input name="title" required></label>
-              <label>作者<input name="authors"></label>
-              <label>会议/期刊<input name="venue"></label>
-              <label>年份<input name="year"></label>
-              <label class="full">摘要<textarea name="abstract" rows="5" required></textarea></label>
-              <label class="full">自己的笔记<textarea name="notes" rows="3"></textarea></label>
-              <button class="primary" type="submit">生成结构化阅读卡</button>
-            </form>
-            <div class="study-list paper-list" id="paper-list"></div>
+      <section class="view" id="view-knowledge">
+        <div class="wide-panel study-panel">
+          <div class="section-head">
+            <div><span class="label">知识域</span><h2>从课程笔记生成间隔复习卡</h2></div>
           </div>
+          <form class="study-form knowledge-form" id="note-form">
+            <label>笔记标题<input name="title" required placeholder="数据库事务"></label>
+            <label>课程<input name="course" placeholder="数据库原理"></label>
+            <label class="full">课程内容<textarea name="content" rows="7" required placeholder="粘贴本节课笔记或知识点。"></textarea></label>
+            <button class="primary" type="submit">生成摘要和复习卡</button>
+          </form>
+          <div class="study-columns">
+            <div><h3>课程笔记</h3><div class="study-list" id="note-list"></div></div>
+            <div><h3>今日复习卡</h3><div class="study-list" id="card-list"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-reading">
+        <div class="wide-panel study-panel">
+          <div class="section-head">
+            <div><span class="label">阅读域</span><h2>论文队列与结构化阅读提纲</h2></div>
+          </div>
+          <form class="study-form reading-form" id="paper-form">
+            <label>论文标题<input name="title" required></label>
+            <label>作者<input name="authors"></label>
+            <label>会议/期刊<input name="venue"></label>
+            <label>年份<input name="year"></label>
+            <label class="full">摘要<textarea name="abstract" rows="5" required></textarea></label>
+            <label class="full">自己的笔记<textarea name="notes" rows="3"></textarea></label>
+            <button class="primary" type="submit">生成结构化阅读卡</button>
+          </form>
+          <div class="study-list paper-list" id="paper-list"></div>
         </div>
       </section>
     </main>
@@ -240,6 +242,8 @@
 
   <div class="toast hidden" id="toast"></div>
   <script src="/app.js"></script>
-  <script src="/study.js"></script>
+  <script src="/time.js"></script>
+  <script src="/knowledge.js"></script>
+  <script src="/reading.js"></script>
 </body>
 </html>

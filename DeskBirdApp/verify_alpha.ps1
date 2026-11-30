@@ -96,11 +96,17 @@ try {
     throw "Conflict detection check failed"
   }
 
-  $study = Invoke-RestMethod `
-    "http://127.0.0.1:8766/api/study/overview" `
+  $timeData = Invoke-RestMethod `
+    "http://127.0.0.1:8766/api/time/overview" `
     -TimeoutSec 3
-  if ($null -eq $study.tasks) {
-    throw "Study overview check failed"
+  $knowledgeData = Invoke-RestMethod `
+    "http://127.0.0.1:8766/api/knowledge/overview" `
+    -TimeoutSec 3
+  $readingData = Invoke-RestMethod `
+    "http://127.0.0.1:8766/api/reading/overview" `
+    -TimeoutSec 3
+  if ($null -eq $timeData.tasks -or $null -eq $knowledgeData.cards -or $null -eq $readingData.papers) {
+    throw "Learning feature domain check failed"
   }
   Write-Host "Verification passed"
 } finally {

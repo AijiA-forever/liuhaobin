@@ -2,24 +2,31 @@
   "title": "报时鸟 DeskBird",
   "status": {
     "mode": "offline",
-    "version": "0.1.0-alpha.5",
-    "server_time": "2026-11-30 18:49:30",
+    "version": "0.1.0-alpha.6",
+    "server_time": "2026-11-30 19:26:53",
     "pending_reminders": 3,
     "tools": 10,
     "latest_event_id": 1
   },
-  "navCount": 3,
+  "navCount": 4,
   "hasToolPage": false,
   "hasMemoryPage": false,
-  "hasStudyPage": true,
-  "reminderCount": 5,
+  "learnDomainPages": [
+    "time",
+    "knowledge",
+    "reading"
+  ],
+  "reminderCount": 6,
   "viewport": [
     1440,
     900
   ],
   "documentSize": [
     1440,
-    1307
+    1722
   ],
-  "horizontalOverflow": false
+  "horizontalOverflow": false,
+  "homeReminderActions": 0,
+  "timeReminderActions": 6,
+  "pageErrors": []
 }
