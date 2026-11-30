@@ -2,6 +2,7 @@ const state = {
   lastEventId: 0,
   allReminders: [],
   reminderFilter: "pending",
+  importItems: [],
   popupReminderId: null,
   recognition: null,
 };
@@ -254,7 +255,91 @@ function openModal() {
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
     .toISOString().slice(0, 16);
   $("#reminder-form").elements.remind_at.value = local;
+  $("#conflict-hint").classList.add("hidden");
   $("#reminder-modal").classList.remove("hidden");
+}
+
+function conflictText(result) {
+  return result.conflicts
+    .map((item) => `${item.time} 与“${item.title}”冲突`)
+    .join("；");
+}
+
+async function checkTimeConflict() {
+  const value = $("#reminder-form").elements.remind_at.value.replace("T", " ");
+  if (!value) return null;
+  try {
+    const result = await api("/api/conflicts", {
+      method: "POST",
+      body: JSON.stringify({remind_at: value}),
+    });
+    const hint = $("#conflict-hint");
+    const suggestion = $("#apply-suggestion");
+    if (!result.conflicts.length) {
+      hint.classList.add("hidden");
+      suggestion.classList.add("hidden");
+    } else {
+      hint.classList.remove("hidden");
+      $("#conflict-text").textContent = conflictText(result);
+      if (result.suggested_time) {
+        suggestion.dataset.time = result.suggested_time;
+        suggestion.textContent = `采用建议 ${result.suggested_time}`;
+        suggestion.classList.remove("hidden");
+      } else {
+        suggestion.classList.add("hidden");
+      }
+    }
+    return result;
+  } catch (error) {
+    return null;
+  }
+}
+
+function openImportModal() {
+  $("#import-modal").classList.remove("hidden");
+  $("#import-text").focus();
+}
+
+function closeImportModal() {
+  $("#import-modal").classList.add("hidden");
+}
+
+function renderImportPreview(data) {
+  state.importItems = data.items || [];
+  const preview = $("#import-preview");
+  preview.replaceChildren();
+  state.importItems.forEach((item, index) => {
+    const row = document.createElement("label");
+    row.className = "import-item";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = true;
+    checkbox.dataset.index = String(index);
+    const body = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = item.content;
+    const detail = document.createElement("p");
+    detail.textContent = `${item.remind_at} · ${typeLabel(item.repeat_type)}`;
+    body.append(title, detail);
+    if (item.conflict && item.conflict.conflicts.length) {
+      const note = document.createElement("div");
+      note.className = "conflict-note";
+      note.textContent = conflictText(item.conflict);
+      if (item.conflict.suggested_time) {
+        note.textContent += `；建议 ${item.conflict.suggested_time}`;
+      }
+      body.appendChild(note);
+    }
+    row.append(checkbox, body);
+    preview.appendChild(row);
+  });
+  if (!state.importItems.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "没有识别到包含明确时间的通知。";
+    preview.appendChild(empty);
+  }
+  $("#commit-notice").disabled = state.importItems.length === 0;
 }
 
 function setupEvents() {
@@ -293,9 +378,23 @@ function setupEvents() {
   };
   $("#open-modal").onclick = openModal;
   $("#open-modal-2").onclick = openModal;
+  $("#open-import-home").onclick = openImportModal;
+  $("#open-import").onclick = openImportModal;
+  $("#close-import").onclick = closeImportModal;
   $("#close-modal").onclick = () => $("#reminder-modal").classList.add("hidden");
   $("#repeat-type").onchange = (event) => {
     $("#interval-field").classList.toggle("hidden", event.target.value !== "interval");
+  };
+  $("#reminder-form").elements.remind_at.addEventListener(
+    "change",
+    checkTimeConflict,
+  );
+  $("#apply-suggestion").onclick = () => {
+    const time = $("#apply-suggestion").dataset.time;
+    if (time) {
+      $("#reminder-form").elements.remind_at.value = time.replace(" ", "T");
+      checkTimeConflict();
+    }
   };
   $("#reminder-form").onsubmit = async (event) => {
     event.preventDefault();
@@ -304,20 +403,69 @@ function setupEvents() {
     data.remind_at = data.remind_at.replace("T", " ");
     data.repeat_interval = Number(data.repeat_interval || 0);
     try {
-      await api("/api/reminders", {
+      const conflict = await checkTimeConflict();
+      if (
+        conflict &&
+        conflict.conflicts.length &&
+        !window.confirm(`${conflictText(conflict)}。仍然保存吗？`)
+      ) {
+        return;
+      }
+      const result = await api("/api/reminders", {
         method: "POST",
         body: JSON.stringify(data),
       });
       $("#reminder-modal").classList.add("hidden");
       form.reset();
       await refreshReminders();
-      showToast("提醒已保存");
+      showToast(
+        result.conflict && result.conflict.conflicts.length
+          ? "提醒已保存，但存在时间冲突"
+          : "提醒已保存",
+      );
     } catch (error) {
       showToast(error.message);
     }
   };
   $("#popup-done").onclick = () => updateReminder(state.popupReminderId, "done");
   $("#popup-snooze").onclick = () => updateReminder(state.popupReminderId, "snooze");
+  $("#parse-notice").onclick = async () => {
+    const text = $("#import-text").value.trim();
+    if (!text) {
+      showToast("先粘贴一段通知");
+      return;
+    }
+    try {
+      const result = await api("/api/import/parse", {
+        method: "POST",
+        body: JSON.stringify({text}),
+      });
+      renderImportPreview(result);
+      showToast(`识别到 ${result.items.length} 条提醒`);
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
+  $("#commit-notice").onclick = async () => {
+    const selected = Array.from(
+      $$("#import-preview input[type=checkbox]:checked"),
+    ).map((item) => state.importItems[Number(item.dataset.index)]);
+    if (!selected.length) {
+      showToast("至少选择一条提醒");
+      return;
+    }
+    try {
+      const result = await api("/api/import/commit", {
+        method: "POST",
+        body: JSON.stringify({items: selected}),
+      });
+      closeImportModal();
+      await refreshReminders();
+      showToast(`已加入 ${result.created.length} 条提醒`);
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
   $$("#reminder-filter button").forEach((button) => {
     button.onclick = () => {
       state.reminderFilter = button.dataset.status;

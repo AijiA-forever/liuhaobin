@@ -58,6 +58,7 @@
             <button data-prompt="明晚 8 点提醒我交软工作业">明晚交作业</button>
             <button data-prompt="半小时后提醒我喝水">半小时后提醒</button>
             <button data-prompt="每天 21:00 提醒我背单词">每天背单词</button>
+            <button id="open-import-home">粘贴群通知</button>
           </div>
           <form class="composer" id="chat-form">
             <button class="mic" id="mic" type="button" aria-label="语音输入">
@@ -86,7 +87,10 @@
         <div class="wide-panel">
           <div class="section-head">
             <div><span class="label">日程</span><h2>提醒中心</h2></div>
-            <button class="primary" id="open-modal-2">新增提醒</button>
+            <div class="head-actions">
+              <button class="ghost" id="open-import">导入通知</button>
+              <button class="primary" id="open-modal-2">新增提醒</button>
+            </div>
           </div>
           <div class="reminder-overview" id="reminder-overview">
             <div><strong id="stat-pending">0</strong><span>待处理</span></div>
@@ -122,6 +126,10 @@
       </div>
       <label>提醒内容<input name="content" required placeholder="交软工作业"></label>
       <label>首次时间<input name="remind_at" type="datetime-local" required></label>
+      <div class="conflict-hint hidden" id="conflict-hint">
+        <span id="conflict-text"></span>
+        <button class="text-button hidden" type="button" id="apply-suggestion">采用建议时间</button>
+      </div>
       <label>重复方式
         <select name="repeat_type" id="repeat-type">
           <option value="once">一次性</option>
@@ -132,6 +140,22 @@
       <label id="interval-field" class="hidden">间隔分钟<input name="repeat_interval" type="number" min="1" value="45"></label>
       <button class="primary wide" type="submit">保存提醒</button>
     </form>
+  </div>
+
+  <div class="modal hidden" id="import-modal">
+    <div class="modal-card import-card">
+      <div class="section-head compact">
+        <div><span class="label">智能导入</span><h2>粘贴群通知</h2></div>
+        <button class="icon-button" type="button" id="close-import">×</button>
+      </div>
+      <p class="modal-help">每行写一件事。支持“周五 23:59 提交报告”“12月3日 10:00 考试”等格式。</p>
+      <textarea id="import-text" rows="8" placeholder="周五 23:59 前提交数据库实验报告&#10;12月3日 10:00 软件测试考试&#10;每天 21:00 背单词"></textarea>
+      <div class="import-actions">
+        <button class="primary" type="button" id="parse-notice">识别通知</button>
+        <button class="ghost" type="button" id="commit-notice" disabled>确认加入提醒</button>
+      </div>
+      <div class="import-preview" id="import-preview"></div>
+    </div>
   </div>
 
   <div class="toast hidden" id="toast"></div>

@@ -11,6 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from app import APP_ROOT, APP_VERSION, create_agent
+from conflict import ConflictChecker
+from notice_parser import NoticeParser
 
 
 WEB_ROOT = os.path.join(APP_ROOT, "web")
@@ -22,6 +24,8 @@ class AppState:
     def __init__(self, agent, clock=None):
         self.agent = agent
         self.scheduler = agent.scheduler
+        self.notice_parser = NoticeParser()
+        self.conflicts = ConflictChecker(self.scheduler)
         self.clock = clock or datetime.datetime.now
         self._events = []
         self._next_event_id = 1
@@ -129,13 +133,51 @@ def create_server(state, host="127.0.0.1", port=0):
                     )
                     return
                 if path == "/api/reminders":
+                    conflict = self.app_state.conflicts.check(body.get("remind_at"))
                     reminder = self.app_state.scheduler.add(
                         body.get("content"),
                         body.get("remind_at"),
                         body.get("repeat_type", "once"),
                         body.get("repeat_interval", 0),
                     )
-                    self._json({"reminder": reminder}, status=201)
+                    self._json({"reminder": reminder, "conflict": conflict}, status=201)
+                    return
+                if path == "/api/conflicts":
+                    self._json(
+                        self.app_state.conflicts.check(body.get("remind_at"))
+                    )
+                    return
+                if path == "/api/import/parse":
+                    parsed = self.app_state.notice_parser.parse(
+                        body.get("text"), self.app_state.clock()
+                    )
+                    extras = []
+                    for item in parsed["items"]:
+                        item["conflict"] = self.app_state.conflicts.check(
+                            item["remind_at"], extras
+                        )
+                        extras.append(item)
+                    self._json(parsed)
+                    return
+                if path == "/api/import/commit":
+                    created = []
+                    errors = []
+                    for item in body.get("items") or []:
+                        try:
+                            created.append(
+                                self.app_state.scheduler.add(
+                                    item.get("content"),
+                                    item.get("remind_at"),
+                                    item.get("repeat_type", "once"),
+                                    item.get("repeat_interval", 0),
+                                )
+                            )
+                        except ValueError as error:
+                            errors.append(str(error))
+                    self._json(
+                        {"created": created, "errors": errors},
+                        status=201 if created else 400,
+                    )
                     return
                 if path == "/api/demo":
                     reminder = self.app_state.add_demo_reminder()

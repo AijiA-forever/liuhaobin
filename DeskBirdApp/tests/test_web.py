@@ -47,7 +47,7 @@ class WebServerTest(unittest.TestCase):
         status, data = self.request("/api/status")
         self.assertEqual(200, status)
         self.assertEqual(10, data["tools"])
-        self.assertEqual("0.1.0-alpha.3", data["version"])
+        self.assertEqual("0.1.0-alpha.4", data["version"])
         self.assertEqual(0, data["latest_event_id"])
 
     def test_index_is_served(self):
@@ -97,6 +97,38 @@ class WebServerTest(unittest.TestCase):
         names = [item["function"]["name"] for item in data["tools"]]
         self.assertEqual(10, len(names))
         self.assertIn("schedule_query", names)
+
+    def test_conflict_endpoint(self):
+        status, data = self.request(
+            "/api/conflicts", "POST", {"remind_at": "2026-12-02 09:00"}
+        )
+        self.assertEqual(200, status)
+        self.assertEqual("course", data["conflicts"][0]["type"])
+        self.assertIsNotNone(data["suggested_time"])
+
+    def test_parse_notice_endpoint(self):
+        status, data = self.request(
+            "/api/import/parse",
+            "POST",
+            {"text": "周五 23:59 提交报告\n12月3日 10:00 考试"},
+        )
+        self.assertEqual(200, status)
+        self.assertEqual(2, len(data["items"]))
+
+    def test_commit_notice_endpoint(self):
+        _, parsed = self.request(
+            "/api/import/parse",
+            "POST",
+            {"text": "周五 23:59 提交报告\n12月3日 10:00 考试"},
+        )
+        status, data = self.request(
+            "/api/import/commit",
+            "POST",
+            {"items": parsed["items"]},
+        )
+        self.assertEqual(201, status)
+        self.assertEqual(2, len(data["created"]))
+        self.assertEqual(2, len(self.state.scheduler.list("pending")))
 
 
 if __name__ == "__main__":

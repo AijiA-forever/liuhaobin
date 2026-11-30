@@ -275,55 +275,56 @@ presentation.slides.keep([]);
     color: C.inkSoft,
     alignment: "right",
   });
-  addMetric(slide, 66, 574, "31", "自动化测试通过", C.teal);
+  addMetric(slide, 66, 574, "41", "自动化测试通过", C.teal);
   addMetric(slide, 260, 574, "2", "核心工作页", C.teal);
   addMetric(slide, 454, 574, "0", "第三方运行依赖", C.teal);
   slide.speakerNotes.text =
-    "这一页只讲结果：产品聚焦对话和提醒，保留 31 个测试保证核心链路。";
+    "这一页只讲结果：产品聚焦对话和提醒，保留 41 个测试保证核心链路。";
 }
 
-// 03 Sprint objective and previous reflection
+// 03 New practical capabilities
 {
   const slide = addBaseSlide(
     presentation,
     3,
-    "02 / Reflection",
-    "冲刺前最需要改的是“看起来能做”和“真的能做”的落差",
-    "前两次团队作业完成了需求、UML、数据库和墨刀原型，但核心动作仍需要真实后端证据。",
+    "02 / Useful features",
+    "删掉无效入口后，新增两项真正节省时间的提醒能力",
+    "前两次已完成调研和设计；本轮把精力从展示工具清单转向处理用户在校园里的真实信息负担。",
   );
-  const columns = [
-    ["旧状态", "需求、线框图和交互说明齐全", "问题是静态状态无法证明提醒真的入库、真的触发。"],
-    ["改进判断", "先完成核心闭环，再接语音和硬件", "把评测需要的 5 秒触发、断网可用和安全分支先做稳。"],
-    ["工程标准", "每个功能必须有测试或复现路径", "不能靠演示者解释，验收者要能自己运行。"],
-  ];
-  columns.forEach(([label, headline, detail], index) => {
-    const x = 66 + index * 374;
-    addCard(slide, x, 208, 350, 344, index === 1 ? "#FFF4EC" : C.card, index === 1 ? C.orange : C.line);
-    addText(slide, label, { left: x + 24, top: 232, width: 300, height: 24 }, {
-      fontSize: "10pt",
-      bold: true,
-      color: index === 1 ? C.orangeDark : C.teal,
-    });
-    addText(slide, headline, { left: x + 24, top: 282, width: 294, height: 104 }, {
-      fontSize: "19pt",
-      bold: true,
-      lineSpacing: 1.2,
-    });
-    addRule(slide, x + 24, 408, 302, C.line);
-    addText(slide, detail, { left: x + 24, top: 432, width: 294, height: 92 }, {
-      fontSize: "12pt",
-      color: C.inkSoft,
-      lineSpacing: 1.3,
-    });
+  await addPng(
+    slide,
+    "06-通知智能拆解.png",
+    {left: 66, top: 208, width: 538, height: 292},
+    "粘贴群通知后预览多条提醒",
+  );
+  await addPng(
+    slide,
+    "07-冲突检测.png",
+    {left: 646, top: 208, width: 538, height: 292},
+    "新增提醒时显示课程冲突和建议时间",
+  );
+  addText(slide, "群通知智能拆解", {left: 68, top: 518, width: 520, height: 32}, {
+    fontSize: "20pt",
+    bold: true,
   });
-  addText(slide, "冲刺原则：先闭环，后加分；先证据，后表述。", {
-    left: 66,
-    top: 584,
-    width: 1118,
-    height: 42,
-  }, { fontSize: "18pt", bold: true, color: C.orangeDark, alignment: "center" });
+  addText(slide, "粘贴一整段通知，自动识别多件事和时间，确认后一次加入。", {
+    left: 68,
+    top: 558,
+    width: 516,
+    height: 58,
+  }, {fontSize: "12pt", color: C.inkSoft, lineSpacing: 1.3});
+  addText(slide, "冲突检测与顺延建议", {left: 648, top: 518, width: 520, height: 32}, {
+    fontSize: "20pt",
+    bold: true,
+  });
+  addText(slide, "与已有提醒或课程重叠时直接提示，并给出最近的可用时间。", {
+    left: 648,
+    top: 558,
+    width: 516,
+    height: 58,
+  }, {fontSize: "12pt", color: C.inkSoft, lineSpacing: 1.3});
   slide.speakerNotes.text =
-    "总结前序工作。不要把设计文档说成产品完成，直接讲这次冲刺修正的地方。";
+    "两项新增功能：群通知智能拆解和冲突检测。它们直接减少手工录入和日程撞车，不依赖硬件。";
 }
 
 // 04 Team division and workload
@@ -401,7 +402,7 @@ presentation.slides.keep([]);
   table.rows[0].height = 44;
   for (let row = 1; row < rows.length; row += 1) table.rows[row].height = 61;
   const milestones = [
-    ["基线", "2 核心页 + 31 测试", C.orange],
+    ["基线", "2 核心页 + 41 测试", C.orange],
     ["Day 7", "中期回归", C.teal],
     ["Day 10", "A1-A10 验收", C.teal],
     ["Day 14", "最终 Release", C.orange],
@@ -576,10 +577,10 @@ presentation.slides.keep([]);
   addRule(slide, 96, 410, 962, C.line);
   const services = [
     ["Agent", "规划器、工具调用、记忆", "复用"],
-    ["Planner", "规则 / 大模型", "复用"],
+    ["Planner", "自然语言 / 通知拆解", "复用"],
     ["ToolBox", "只在对话内调用", "复用"],
     ["Memory", "20 轮 + 长期事实", "复用"],
-    ["Scheduler", "once / daily / interval", "新增"],
+    ["Scheduler", "周期重排 / 冲突建议", "新增"],
     ["Voice", "浏览器 ASR / TTS", "新增"],
     ["Device", "核心稳定后再接入", "后续"],
   ];
@@ -723,14 +724,14 @@ presentation.slides.keep([]);
     "测试先覆盖最容易出错的边界，再做演示",
     "测试工具为 Python unittest、PowerShell 一键验收和 Playwright 真实页面检查。",
   );
-  addMetric(slide, 70, 164, "31", "自动化测试全部通过", C.teal);
+  addMetric(slide, 70, 164, "41", "自动化测试全部通过", C.teal);
   addMetric(slide, 250, 164, "2", "核心页面可操作", C.teal);
   addMetric(slide, 430, 164, "0", "第三方运行依赖", C.teal);
   slide.charts.add("bar", {
     position: { left: 690, top: 176, width: 480, height: 400 },
     categories: ["交互接口", "意图解析", "提醒调度", "网页集成"],
-    series: [{ name: "测试数", values: [5, 13, 7, 6], fill: C.orange }],
-    title: "31 个测试的覆盖分布",
+    series: [{ name: "测试数", values: [5, 16, 11, 9], fill: C.orange }],
+    title: "41 个测试的覆盖分布",
     titleTextStyle: { typeface: FONT, fontSize: 14, bold: true, color: C.ink },
     barOptions: { direction: "bar", grouping: "clustered", gapWidth: 44 },
     hasLegend: false,
@@ -771,7 +772,7 @@ presentation.slides.keep([]);
     height: 30,
   }, { fontSize: "11pt", bold: true, color: C.teal });
   slide.speakerNotes.text =
-    "测试页。31 个通过是当前事实，不声称覆盖率 100%，也不声称硬件已经接入。";
+    "测试页。41 个通过是当前事实，不声称覆盖率 100%，也不声称硬件已经接入。";
 }
 
 // 12 Acceptance matrix
@@ -887,14 +888,14 @@ presentation.slides.keep([]);
     bold: true,
     color: "#FFD4BE",
   });
-  addText(slide, "验收脚本：31 个测试通过，核心流程可运行\n启动脚本：127.0.0.1:8765，直接进入作品演示", {
+  addText(slide, "验收脚本：41 个测试通过，核心流程可运行\n启动脚本：127.0.0.1:8765，直接进入作品演示", {
     left: 74,
     top: 294,
     width: 760,
     height: 110,
   }, { fontSize: "17pt", color: "#D9E6E1", lineSpacing: 1.45 });
   addCard(slide, 72, 466, 760, 100, "#263B35", "#45665B");
-  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.3", {
+  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.4", {
     left: 94,
     top: 486,
     width: 710,

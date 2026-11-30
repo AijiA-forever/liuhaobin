@@ -16,7 +16,10 @@ TIME_PATTERN = (
     r"(?P<hour>\d{1,2})\s*(?:[:：](?P<minute>\d{1,2})"
     r"|点(?:(?P<minute_after>\d{1,2})分?|(?P<half>半))?)"
 )
-DATE_PATTERN = r"(?P<date>今天|明天|后天|(?:周|星期)[一二三四五六日天])?"
+DATE_PATTERN = (
+    r"(?P<date>今天|明天|后天|(?:(?:\d{4})年)?\d{1,2}月\d{1,2}日|"
+    r"(?:周|星期)[一二三四五六日天])?"
+)
 
 
 class ReminderParser:
@@ -164,6 +167,19 @@ class ReminderParser:
             return current.date() + datetime.timedelta(days=1)
         if value == "后天":
             return current.date() + datetime.timedelta(days=2)
+        if value and "月" in value and "日" in value:
+            match = re.fullmatch(
+                r"(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日", value
+            )
+            if match:
+                explicit_year = match.group(1)
+                year = int(explicit_year) if explicit_year else current.year
+                resolved = datetime.date(
+                    year, int(match.group(2)), int(match.group(3))
+                )
+                if explicit_year is None and resolved < current.date():
+                    resolved = resolved.replace(year=year + 1)
+                return resolved
         if value and value.startswith(("周", "星期")):
             label = value[-1].replace("天", "日")
             target = "一二三四五六日".index(label)

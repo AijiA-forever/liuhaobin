@@ -84,6 +84,17 @@ try {
     throw "Due-reminder event check failed"
   }
 
+  $conflictBody = [System.Text.Encoding]::UTF8.GetBytes(
+    '{"remind_at":"2026-12-02 09:00"}'
+  )
+  $conflict = Invoke-RestMethod `
+    -Method Post `
+    -ContentType "application/json; charset=utf-8" `
+    -Body $conflictBody `
+    "http://127.0.0.1:8766/api/conflicts"
+  if (@($conflict.conflicts).Count -eq 0) {
+    throw "Conflict detection check failed"
+  }
   Write-Host "Verification passed"
 } finally {
   Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
