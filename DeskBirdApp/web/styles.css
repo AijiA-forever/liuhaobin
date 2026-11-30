@@ -84,7 +84,7 @@ h1 { margin: 0; font-size: clamp(30px, 3.1vw, 48px); line-height: 1.14; letter-s
 .section-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
 .section-head h2 { margin: 0; font-size: 22px; letter-spacing: -.025em; }
 .section-head.compact h2 { font-size: 18px; }
-.status-chip, .count-badge {
+.status-chip {
   font-size: 11px; padding: 7px 10px; border-radius: 99px;
   color: var(--teal); background: #e2f1eb; font-weight: 700;
 }
@@ -149,28 +149,30 @@ h1 { margin: 0; font-size: clamp(30px, 3.1vw, 48px); line-height: 1.14; letter-s
 .demo-button:hover { background: rgba(255,255,255,.15); }
 .empty { padding: 26px 12px; text-align: center; color: var(--muted); font-size: 12px; }
 .wide-panel { padding: 24px; min-height: calc(100vh - 220px); }
-.schedule-grid, .tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.schedule-grid .reminder, .tool-card { padding: 18px; }
-.tool-card { border: 1px solid var(--line); border-radius: 16px; background: #fff; }
-.tool-card span { color: var(--orange-dark); font-size: 10px; letter-spacing: .1em; }
-.tool-card h3 { margin: 9px 0 7px; font-size: 15px; }
-.tool-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.memory-card { background: #20342e; color: white; border-radius: 22px; padding: 34px; min-height: 420px; }
-.large-number { font-size: 90px; line-height: 1; color: #ffa474; font-weight: 800; }
-.memory-card > p { color: #b3c2bc; }
-.memory-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
-.memory-item { padding: 10px 13px; border-radius: 10px; background: rgba(255,255,255,.08); font-size: 13px; }
-.device-card {
-  margin-top: 18px; padding: 20px; border-radius: 18px;
-  border: 1px solid var(--line); background: var(--card);
+.reminder-overview {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px; margin-bottom: 16px;
 }
-.device-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.device {
-  padding: 13px; border-radius: 12px; border: 1px solid var(--line); font-size: 12px;
+.reminder-overview div {
+  padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px;
+  background: white; display: flex; align-items: baseline; gap: 10px;
 }
-.device strong { display: block; margin-bottom: 5px; }
-.device span { color: var(--muted); }
-.device.online { border-color: #b9dcd0; background: #edf8f3; }
+.reminder-overview strong { font-size: 30px; color: var(--orange-dark); }
+.reminder-overview span { color: var(--muted); font-size: 12px; }
+.segmented {
+  display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 18px;
+  border: 1px solid var(--line); border-radius: 12px; background: #ece6dc;
+}
+.segmented button {
+  border: 0; padding: 8px 13px; border-radius: 8px;
+  color: var(--muted); background: transparent; font-size: 12px;
+}
+.segmented button.active { color: white; background: var(--teal); }
+.schedule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.schedule-grid .reminder { padding: 18px; }
+.reminder.overdue { border-color: #e9c7b6; background: #fff5ef; }
+.reminder.done { opacity: .68; background: #f3f0ea; }
+.reminder-status { color: var(--muted); font-size: 10px; }
 .reminder-popup {
   position: fixed; z-index: 30; right: 28px; bottom: 28px; width: 330px;
   padding: 22px; border-radius: 22px; background: #1f342e; color: #fff;
@@ -204,12 +206,12 @@ h1 { margin: 0; font-size: clamp(30px, 3.1vw, 48px); line-height: 1.14; letter-s
   .nav span { font-size: 10px; }
   .rail-note { display: none; }
   #view-home { grid-template-columns: 1fr; }
-  .schedule-grid, .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .schedule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
   main { padding: 22px 14px; }
   header { display: block; }
   .clock-card { margin-top: 16px; }
-  .schedule-grid, .tool-grid { grid-template-columns: 1fr; }
+  .schedule-grid, .reminder-overview { grid-template-columns: 1fr; }
   .rail { padding: 20px 10px; }
 }

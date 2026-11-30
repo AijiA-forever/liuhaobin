@@ -47,7 +47,7 @@ class WebServerTest(unittest.TestCase):
         status, data = self.request("/api/status")
         self.assertEqual(200, status)
         self.assertEqual(10, data["tools"])
-        self.assertEqual("0.1.0-alpha.2", data["version"])
+        self.assertEqual("0.1.0-alpha.3", data["version"])
         self.assertEqual(0, data["latest_event_id"])
 
     def test_index_is_served(self):
@@ -97,11 +97,6 @@ class WebServerTest(unittest.TestCase):
         names = [item["function"]["name"] for item in data["tools"]]
         self.assertEqual(10, len(names))
         self.assertIn("schedule_query", names)
-
-    def test_device_status(self):
-        _, data = self.request("/api/devices")
-        self.assertEqual(2, len(data["devices"]))
-        self.assertTrue(data["devices"][0]["online"])
 
 
 if __name__ == "__main__":

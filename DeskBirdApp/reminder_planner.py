@@ -13,7 +13,7 @@ from tools import ToolError  # noqa: E402
 
 TIME_PATTERN = (
     r"(?P<period>上午|中午|下午|晚上)?\s*"
-    r"(?P<hour>\d{1,2})(?:[:：](?P<minute>\d{1,2})"
+    r"(?P<hour>\d{1,2})\s*(?:[:：](?P<minute>\d{1,2})"
     r"|点(?:(?P<minute_after>\d{1,2})分?|(?P<half>半))?)"
 )
 DATE_PATTERN = r"(?P<date>今天|明天|后天|(?:周|星期)[一二三四五六日天])?"
@@ -23,8 +23,30 @@ class ReminderParser:
     """解析本项目第一阶段支持的常见提醒说法。"""
 
     def parse(self, text, now=None):
-        message = (text or "").strip()
+        message = self._normalize_message((text or "").strip())
         current = now or datetime.datetime.now()
+
+        match = re.match(
+            r"^(?:请|帮我)?(?P<count>半|\d+|[一二两三四五六七八九十]+)\s*"
+            r"(?P<unit>分钟|小时)\s*后\s*"
+            r"(?:提醒我?|叫我)?\s*(?P<content>.+)$",
+            message,
+        )
+        if match:
+            content = self._clean_content(match.group("content"))
+            if not content:
+                return None
+            if match.group("count") == "半" and match.group("unit") == "小时":
+                minutes = 30
+            else:
+                amount = self._chinese_number(match.group("count"))
+                minutes = amount if match.group("unit") == "分钟" else amount * 60
+            return {
+                "content": content,
+                "remind_at": current + datetime.timedelta(minutes=minutes),
+                "repeat_type": "once",
+                "repeat_interval": 0,
+            }
 
         match = re.match(
             r"^(?:请|帮我)?每\s*(?P<minutes>\d+)\s*(?:分钟|分)\s*"
@@ -91,6 +113,51 @@ class ReminderParser:
     def _clean_content(value):
         return re.sub(r"^(?:提醒我?|叫我)\s*", "", value).strip(" ，,：:-")
 
+    @classmethod
+    def _normalize_message(cls, value):
+        text = value
+        replacements = (
+            ("明晚", "明天晚上"),
+            ("明早", "明天上午"),
+            ("今晚", "今天晚上"),
+            ("今早", "今天上午"),
+            ("明下午", "明天下午"),
+            ("今下午", "今天下午"),
+        )
+        for source, target in replacements:
+            text = text.replace(source, target)
+
+        def replace_hour(match):
+            return "{}点".format(cls._chinese_number(match.group(1)))
+
+        return re.sub(r"([一二两三四五六七八九十]{1,3})点", replace_hour, text)
+
+    @staticmethod
+    def _chinese_number(value):
+        if value.isdigit():
+            return int(value)
+        digits = {
+            "零": 0,
+            "一": 1,
+            "二": 2,
+            "两": 2,
+            "三": 3,
+            "四": 4,
+            "五": 5,
+            "六": 6,
+            "七": 7,
+            "八": 8,
+            "九": 9,
+        }
+        if value == "十":
+            return 10
+        if "十" in value:
+            left, right = value.split("十", 1)
+            tens = digits.get(left, 1) if left else 1
+            ones = digits.get(right, 0) if right else 0
+            return tens * 10 + ones
+        return digits.get(value, 0)
+
     @staticmethod
     def _resolve_date(value, current):
         if value == "明天":
@@ -133,8 +200,12 @@ class ReminderPlanner:
     def respond(self, text, memory):
         message = (text or "").strip()
 
-        match = re.search(r"(?:查看|看看|列出)?提醒(?:列表|清单)?", message)
-        if match and re.search(r"查看|看看|列出|待办|列表|清单", message):
+        if (
+            re.search(r"(?:查看|看看|列出).*提醒", message)
+            or re.search(r"提醒(?:列表|清单)", message)
+            or re.search(r"(?:有什么|有哪些|还有什么).*提醒", message)
+            or re.search(r"(?:今天|明天).*(?:有什么|有哪些|还剩).*提醒", message)
+        ):
             return self._call("reminder_list", {}, memory)
 
         match = re.search(r"(?:完成|取消)\s*(?:第)?\s*(\d+)\s*(?:条)?提醒", message)

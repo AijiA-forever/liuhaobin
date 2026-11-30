@@ -11,7 +11,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from app import APP_ROOT, APP_VERSION, create_agent
-from device import DeviceHub
 
 
 WEB_ROOT = os.path.join(APP_ROOT, "web")
@@ -23,7 +22,6 @@ class AppState:
     def __init__(self, agent, clock=None):
         self.agent = agent
         self.scheduler = agent.scheduler
-        self.devices = DeviceHub()
         self.clock = clock or datetime.datetime.now
         self._events = []
         self._next_event_id = 1
@@ -47,7 +45,6 @@ class AppState:
             self._next_event_id += 1
             self._events.append(event)
             self._events = self._events[-200:]
-        self.devices.dispatch(reminder["content"])
 
     def events_after(self, event_id=0):
         with self._state_lock:
@@ -62,9 +59,6 @@ class AppState:
             "server_time": self.clock().strftime("%Y-%m-%d %H:%M:%S"),
             "pending_reminders": len(self.scheduler.list("pending")),
             "tools": len(self.agent.toolbox.schemas()),
-            "devices_online": sum(
-                1 for device in self.devices.list_devices() if device["online"]
-            ),
             "latest_event_id": latest_event_id,
         }
 
@@ -104,9 +98,6 @@ def create_server(state, host="127.0.0.1", port=0):
                 return
             if path == "/api/memory":
                 self._json({"facts": self.app_state.agent.memory.recall()})
-                return
-            if path == "/api/devices":
-                self._json({"devices": self.app_state.devices.list_devices()})
                 return
             if path == "/":
                 self._file("index.html", "text/html; charset=utf-8")

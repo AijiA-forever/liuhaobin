@@ -275,11 +275,11 @@ presentation.slides.keep([]);
     color: C.inkSoft,
     alignment: "right",
   });
-  addMetric(slide, 66, 574, "26", "自动化测试通过", C.teal);
-  addMetric(slide, 260, 574, "10", "工具保持稳定", C.teal);
+  addMetric(slide, 66, 574, "31", "自动化测试通过", C.teal);
+  addMetric(slide, 260, 574, "2", "核心工作页", C.teal);
   addMetric(slide, 454, 574, "0", "第三方运行依赖", C.teal);
   slide.speakerNotes.text =
-    "这一页只讲结果：产品已经不是静态原型。强调 26 个测试和 10 个工具硬口径。";
+    "这一页只讲结果：产品聚焦对话和提醒，保留 31 个测试保证核心链路。";
 }
 
 // 03 Sprint objective and previous reflection
@@ -338,7 +338,7 @@ presentation.slides.keep([]);
   const rows = [
     ["成员", "角色", "负责内容", "计划权重(百分点)", "预冲刺实际(百分点)"],
     ["刘浩彬", "架构 / 后端", "Agent、Planner、Scheduler、API、测试", "28", "100"],
-    ["李彦峰", "后端 / 运维", "数据库、部署、设备接口、回归", "14", "0"],
+    ["李彦峰", "后端 / 运维", "数据库、部署和回归环境", "14", "0"],
     ["段旷卓", "前端", "主界面、交互、语音、提醒气泡", "14", "0"],
     ["曲浩宾", "前端 / 文档", "视觉规范、原型落地、博客统稿", "12", "0"],
     ["邓家俊", "PM / 测试", "验收矩阵、异常测试、风险跟踪", "12", "0"],
@@ -401,7 +401,7 @@ presentation.slides.keep([]);
   table.rows[0].height = 44;
   for (let row = 1; row < rows.length; row += 1) table.rows[row].height = 61;
   const milestones = [
-    ["基线", "10 工具 + 26 测试", C.orange],
+    ["基线", "2 核心页 + 31 测试", C.orange],
     ["Day 7", "中期回归", C.teal],
     ["Day 10", "A1-A10 验收", C.teal],
     ["Day 14", "最终 Release", C.orange],
@@ -541,16 +541,16 @@ presentation.slides.keep([]);
     presentation,
     8,
     "07 / Architecture",
-    "实际架构：复用四个模块，新增调度与浏览器语音",
-    "服务端只使用 Python 3.8+ 标准库；前端使用原生 HTML/CSS/JS，没有第三方运行依赖。",
+    "实际架构：复用四个模块，当前新增调度与浏览器语音",
+    "服务端只使用 Python 3.8+ 标准库；前端只保留对话和提醒两个可操作页面。硬件后续再接入。",
   );
   const colX = [115, 360, 605, 850, 1082];
   const boxes = [
     ["用户 / 浏览器", "文字 · 语音 · 弹窗", C.tealPale, C.teal],
-    ["Web UI", "原生 HTML / CSS / JS", C.card, C.line],
-    ["Agent + Planner", "意图识别与多轮记忆", C.card, C.line],
-    ["第 10 个工具", "schedule_query", "#FFF4EC", C.orange],
-    ["REST / 事件", "ThreadingHTTPServer", C.card, C.line],
+    ["Web UI", "对话 / 提醒两页", C.card, C.line],
+    ["Agent + Planner", "意图识别与后台记忆", C.card, C.line],
+    ["Scheduler", "扫描与周期重排", "#FFF4EC", C.orange],
+    ["SQLite + API", "持久化与事件推送", C.card, C.line],
   ];
   boxes.forEach(([title, detail, fill, stroke], index) => {
     addCard(slide, colX[index] - 70, 232, 170, 120, fill, stroke);
@@ -577,11 +577,11 @@ presentation.slides.keep([]);
   const services = [
     ["Agent", "规划器、工具调用、记忆", "复用"],
     ["Planner", "规则 / 大模型", "复用"],
-    ["ToolBox", "9 + 1 工具", "复用"],
+    ["ToolBox", "只在对话内调用", "复用"],
     ["Memory", "20 轮 + 长期事实", "复用"],
     ["Scheduler", "once / daily / interval", "新增"],
     ["Voice", "浏览器 ASR / TTS", "新增"],
-    ["Device", "接口 + 模拟状态", "新增"],
+    ["Device", "核心稳定后再接入", "后续"],
   ];
   services.forEach(([title, detail, tag], index) => {
     const x = 66 + (index % 4) * 280;
@@ -598,12 +598,12 @@ presentation.slides.keep([]);
     addText(slide, tag, { left: x + 192, top: y + 14, width: 42, height: 20 }, {
       fontSize: "8pt",
       bold: true,
-      color: tag === "新增" ? C.orangeDark : C.teal,
+      color: tag === "复用" ? C.teal : C.orangeDark,
       alignment: "right",
     });
   });
   slide.speakerNotes.text =
-    "架构页。必须清楚说出复用四个、新增三个，以及工具数量为什么仍是 10。";
+    "架构页。当前只新增 Scheduler 和 Voice；工具不再单独展示，Device 明确后续再做。";
 }
 
 // 09 Stack and deployment
@@ -685,7 +685,7 @@ presentation.slides.keep([]);
   );
   const rows = [
     ["问题", "根因", "解决与证据"],
-    ["静态原型无法执行", "前端状态与真实后端脱节", "接入 REST、SQLite、调度器；26 个测试"],
+    ["页面多但不可操作", "工具页只能看清单，记忆页缺少日常操作", "只保留对话和提醒，记忆后台生效"],
     ["工具数量易膨胀", "提醒增删查改若都做工具会破坏 10 个口径", "提醒作为核心服务；仅新增 schedule_query"],
     ["语音失败会中断", "ASR 依赖浏览器与网络", "识别失败自动回到文字输入"],
     ["周期提醒重复触发", "扫描与时间推进没有测试控制", "注入 now，覆盖 daily / interval 重排"],
@@ -723,14 +723,14 @@ presentation.slides.keep([]);
     "测试先覆盖最容易出错的边界，再做演示",
     "测试工具为 Python unittest、PowerShell 一键验收和 Playwright 真实页面检查。",
   );
-  addMetric(slide, 70, 164, "26", "自动化测试全部通过", C.teal);
-  addMetric(slide, 250, 164, "10", "公共工具全部可用", C.teal);
+  addMetric(slide, 70, 164, "31", "自动化测试全部通过", C.teal);
+  addMetric(slide, 250, 164, "2", "核心页面可操作", C.teal);
   addMetric(slide, 430, 164, "0", "第三方运行依赖", C.teal);
   slide.charts.add("bar", {
     position: { left: 690, top: 176, width: 480, height: 400 },
     categories: ["交互接口", "意图解析", "提醒调度", "网页集成"],
-    series: [{ name: "测试数", values: [5, 7, 7, 7], fill: C.orange }],
-    title: "26 个测试的覆盖分布",
+    series: [{ name: "测试数", values: [5, 13, 7, 6], fill: C.orange }],
+    title: "31 个测试的覆盖分布",
     titleTextStyle: { typeface: FONT, fontSize: 14, bold: true, color: C.ink },
     barOptions: { direction: "bar", grouping: "clustered", gapWidth: 44 },
     hasLegend: false,
@@ -750,7 +750,7 @@ presentation.slides.keep([]);
     ["接口与行为", "提醒完成、推迟、到期事件只返回一次"],
     ["解析与边界", "今天 / 明天 / 星期 / 每日 / 间隔"],
     ["调度正确性", "once 变 done，daily 和 interval 自动排下一次"],
-    ["真实页面", "Playwright 检查 10 工具、无横向溢出、弹窗可见"],
+    ["真实页面", "Playwright 检查双页导航、无横向溢出、弹窗可见"],
   ];
   checks.forEach(([title, detail], index) => {
     const y = 300 + index * 78;
@@ -771,7 +771,7 @@ presentation.slides.keep([]);
     height: 30,
   }, { fontSize: "11pt", bold: true, color: C.teal });
   slide.speakerNotes.text =
-    "测试页。26 个通过是当前事实，不声称覆盖率 100%，也不声称真实硬件已验证。";
+    "测试页。31 个通过是当前事实，不声称覆盖率 100%，也不声称硬件已经接入。";
 }
 
 // 12 Acceptance matrix
@@ -790,10 +790,10 @@ presentation.slides.keep([]);
     ["A3", "10 分钟再提醒", "完成", "推迟动作与测试"],
     ["A4", "周期提醒", "完成", "daily / interval 测试"],
     ["A5", "多轮上下文", "完成", "Memory 20 轮"],
-    ["A6", "工具与安全", "完成", "10 工具 + 危险输入拒绝"],
+    ["A6", "对话内工具与安全", "完成", "后台能力 + 危险输入拒绝"],
     ["A7", "长期记忆", "完成", "memory.json 持久化"],
     ["A8", "断网核心可用", "完成", "离线规划器 + 本地提醒"],
-    ["A9", "硬件联动", "未完成", "Day 11 模拟或 ESP32"],
+    ["A9", "硬件联动", "暂缓", "核心稳定后再接入"],
     ["A10", "上线运行", "部分完成", "本地可运行；云端地址待部署"],
   ];
   const table = slide.tables.add({
@@ -887,14 +887,14 @@ presentation.slides.keep([]);
     bold: true,
     color: "#FFD4BE",
   });
-  addText(slide, "验收脚本：26 个测试通过，10 个工具可用\n启动脚本：127.0.0.1:8765，直接进入作品演示", {
+  addText(slide, "验收脚本：31 个测试通过，核心流程可运行\n启动脚本：127.0.0.1:8765，直接进入作品演示", {
     left: 74,
     top: 294,
     width: 760,
     height: 110,
   }, { fontSize: "17pt", color: "#D9E6E1", lineSpacing: 1.45 });
   addCard(slide, 72, 466, 760, 100, "#263B35", "#45665B");
-  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.2", {
+  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.3", {
     left: 94,
     top: 486,
     width: 710,

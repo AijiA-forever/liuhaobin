@@ -22,7 +22,7 @@ class IntegrationTest(unittest.TestCase):
     def test_add_then_list_reminder(self):
         reply = self.agent.chat("提醒我 明天 22:00 交软工作业")
         self.assertTrue(reply["actions"][0]["ok"])
-        listing = self.agent.chat("查看提醒")
+        listing = self.agent.chat("今天有什么提醒")
         self.assertIn("交软工作业", listing["text"])
 
     def test_old_calculator_still_works(self):

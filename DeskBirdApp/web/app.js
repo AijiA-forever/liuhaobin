@@ -1,6 +1,7 @@
 const state = {
   lastEventId: 0,
-  reminders: [],
+  allReminders: [],
+  reminderFilter: "pending",
   popupReminderId: null,
   recognition: null,
 };
@@ -62,8 +63,7 @@ async function sendMessage(text) {
       body: JSON.stringify({message}),
     });
     addMessage("bot", data.reply, data.actions);
-    state.reminders = data.reminders || [];
-    renderReminders();
+    await refreshReminders();
   } catch (error) {
     addMessage("bot", `出错了：${error.message}`);
   }
@@ -73,9 +73,17 @@ function typeLabel(type) {
   return {once: "一次性", daily: "每天", interval: "间隔"}[type] || type;
 }
 
-function reminderCard(reminder, compact = true) {
+function reminderIsOverdue(reminder) {
+  if (reminder.status !== "pending") return false;
+  const when = new Date(reminder.remind_at.replace(" ", "T"));
+  return when.getTime() < Date.now();
+}
+
+function reminderCard(reminder, showActions = true) {
   const card = document.createElement("article");
-  card.className = "reminder";
+  card.className = `reminder ${reminder.status === "done" ? "done" : ""} ${
+    reminderIsOverdue(reminder) ? "overdue" : ""
+  }`;
   const head = document.createElement("header");
   const time = document.createElement("time");
   time.textContent = reminder.remind_at;
@@ -86,7 +94,16 @@ function reminderCard(reminder, compact = true) {
   const content = document.createElement("p");
   content.textContent = reminder.content;
   card.append(head, content);
-  if (compact) {
+  const status = document.createElement("span");
+  status.className = "reminder-status";
+  status.textContent =
+    reminder.status === "done"
+      ? "已完成"
+      : reminderIsOverdue(reminder)
+        ? "已过期，等待处理"
+        : "待处理";
+  card.appendChild(status);
+  if (showActions && reminder.status === "pending") {
     const actions = document.createElement("div");
     actions.className = "reminder-actions";
     const done = document.createElement("button");
@@ -101,28 +118,52 @@ function reminderCard(reminder, compact = true) {
   return card;
 }
 
-function renderReminders() {
+function renderHomeReminders() {
   const list = $("#reminder-list");
-  const grid = $("#schedule-grid");
   list.replaceChildren();
-  grid.replaceChildren();
-  if (!state.reminders.length) {
+  const pending = state.allReminders.filter((reminder) => reminder.status === "pending");
+  if (!pending.length) {
     list.innerHTML = '<div class="empty">还没有提醒。试试对它说“提醒我明天 22:00 交作业”。</div>';
-    grid.innerHTML = '<div class="empty">还没有提醒。</div>';
     $("#next-reminder").textContent = "还没有提醒";
     return;
   }
-  state.reminders.forEach((reminder) => {
+  pending.slice(0, 5).forEach((reminder) => {
     list.appendChild(reminderCard(reminder));
-    grid.appendChild(reminderCard(reminder, false));
   });
-  $("#next-reminder").textContent = state.reminders[0].remind_at;
+  $("#next-reminder").textContent = pending[0].remind_at;
 }
 
-async function loadReminders() {
-  const data = await api("/api/reminders?status=pending");
-  state.reminders = data.reminders;
-  renderReminders();
+function renderSchedule() {
+  const grid = $("#schedule-grid");
+  grid.replaceChildren();
+  const pending = state.allReminders.filter((reminder) => reminder.status === "pending");
+  const done = state.allReminders.filter((reminder) => reminder.status === "done");
+  $("#stat-pending").textContent = pending.length;
+  $("#stat-overdue").textContent = pending.filter(reminderIsOverdue).length;
+  $("#stat-done").textContent = done.length;
+
+  let visible = state.allReminders;
+  if (state.reminderFilter === "pending") {
+    visible = pending;
+  } else if (state.reminderFilter === "done") {
+    visible = done;
+  }
+  if (!visible.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent =
+      state.reminderFilter === "done" ? "还没有已完成的提醒。" : "当前没有提醒。";
+    grid.appendChild(empty);
+    return;
+  }
+  visible.forEach((reminder) => grid.appendChild(reminderCard(reminder)));
+}
+
+async function refreshReminders() {
+  const data = await api("/api/reminders?status=all");
+  state.allReminders = data.reminders || [];
+  renderHomeReminders();
+  renderSchedule();
 }
 
 async function updateReminder(id, action) {
@@ -131,85 +172,15 @@ async function updateReminder(id, action) {
     body: JSON.stringify({action, minutes: 10}),
   });
   $("#reminder-popup").classList.add("hidden");
-  await loadReminders();
+  await refreshReminders();
   showToast(action === "done" ? "已标记完成" : "已推迟 10 分钟");
 }
 
 async function loadStatus() {
   const data = await api("/api/status");
   $("#mode").textContent = data.mode === "offline" ? "离线模式" : "大模型模式";
-  $("#agent-status").textContent = `${data.tools} 个工具在线`;
+  $("#agent-status").textContent = "核心服务在线";
   state.lastEventId = data.latest_event_id || 0;
-}
-
-async function loadTools() {
-  const data = await api("/api/tools");
-  const names = {
-    calculator: "四则运算",
-    todo_add: "添加待办",
-    todo_list: "查看待办",
-    todo_done: "完成待办",
-    file_write: "写文件",
-    file_read: "读文件",
-    file_list: "文件列表",
-    weather: "天气查询",
-    current_time: "当前时间",
-    schedule_query: "课表查询",
-  };
-  const grid = $("#tool-grid");
-  grid.replaceChildren();
-  data.tools.forEach((item, index) => {
-    const tool = item.function;
-    const card = document.createElement("article");
-    card.className = "tool-card";
-    const number = document.createElement("span");
-    number.textContent = `TOOL ${String(index + 1).padStart(2, "0")}`;
-    const title = document.createElement("h3");
-    title.textContent = names[tool.name] || tool.name;
-    const description = document.createElement("p");
-    description.textContent = tool.description;
-    card.append(number, title, description);
-    grid.appendChild(card);
-  });
-}
-
-async function loadMemory() {
-  const data = await api("/api/memory");
-  const entries = Object.entries(data.facts);
-  $("#memory-count").textContent = entries.length;
-  const list = $("#memory-list");
-  list.replaceChildren();
-  if (!entries.length) {
-    const empty = document.createElement("div");
-    empty.className = "memory-item";
-    empty.textContent = "还没有长期记忆。试试对她介绍自己。";
-    list.appendChild(empty);
-    return;
-  }
-  entries.forEach(([key, value]) => {
-    const item = document.createElement("div");
-    item.className = "memory-item";
-    item.textContent = `${key}：${value}`;
-    list.appendChild(item);
-  });
-}
-
-async function loadDevices() {
-  const data = await api("/api/devices");
-  const list = $("#device-list");
-  list.replaceChildren();
-  data.devices.forEach((device) => {
-    const card = document.createElement("div");
-    card.className = `device ${device.online ? "online" : ""}`;
-    const name = document.createElement("strong");
-    name.textContent = `${device.name} · ${device.id}`;
-    const state = document.createElement("span");
-    state.textContent = device.online
-      ? `在线${device.last_delivery ? ` · 最近送达：${device.last_delivery}` : ""}`
-      : "离线 · 自动降级为桌面提醒";
-    card.append(name, state);
-    list.appendChild(card);
-  });
 }
 
 function speak(text) {
@@ -233,7 +204,7 @@ async function pollEvents() {
     for (const event of data.events) {
       state.lastEventId = Math.max(state.lastEventId, event.id);
       showPopup(event);
-      await loadReminders();
+      await refreshReminders();
     }
   } catch (error) {
     $("#agent-status").textContent = "服务连接中断";
@@ -293,10 +264,6 @@ function setupEvents() {
       $$(".view").forEach((item) => item.classList.remove("active"));
       button.classList.add("active");
       $(`#view-${button.dataset.view}`).classList.add("active");
-      if (button.dataset.view === "memory") {
-        loadMemory();
-        loadDevices();
-      }
     };
   });
   $$("[data-prompt]").forEach((button) => {
@@ -319,7 +286,7 @@ function setupEvents() {
     try {
       await api("/api/demo", {method: "POST", body: "{}"});
       showToast("主动提醒将在几秒内弹出");
-      await loadReminders();
+      await refreshReminders();
     } catch (error) {
       showToast(error.message);
     }
@@ -343,7 +310,7 @@ function setupEvents() {
       });
       $("#reminder-modal").classList.add("hidden");
       form.reset();
-      await loadReminders();
+      await refreshReminders();
       showToast("提醒已保存");
     } catch (error) {
       showToast(error.message);
@@ -351,11 +318,15 @@ function setupEvents() {
   };
   $("#popup-done").onclick = () => updateReminder(state.popupReminderId, "done");
   $("#popup-snooze").onclick = () => updateReminder(state.popupReminderId, "snooze");
-  $("#reset-memory").onclick = async () => {
-    await api("/api/reset", {method: "POST", body: "{}"});
-    await loadMemory();
-    showToast("记忆已清空");
-  };
+  $$("#reminder-filter button").forEach((button) => {
+    button.onclick = () => {
+      state.reminderFilter = button.dataset.status;
+      $$("#reminder-filter button").forEach((item) =>
+        item.classList.toggle("active", item === button)
+      );
+      renderSchedule();
+    };
+  });
 }
 
 async function init() {
@@ -364,7 +335,7 @@ async function init() {
   updateClock();
   setInterval(updateClock, 30000);
   await loadStatus();
-  await Promise.all([loadReminders(), loadTools()]);
+  await refreshReminders();
   setInterval(pollEvents, 1000);
 }
 

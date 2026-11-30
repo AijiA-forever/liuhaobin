@@ -84,12 +84,6 @@ try {
     throw "Due-reminder event check failed"
   }
 
-  $devices = Invoke-RestMethod `
-    "http://127.0.0.1:8766/api/devices" `
-    -TimeoutSec 3
-  if (@($devices.devices).Count -ne 2) {
-    throw "Device status check failed"
-  }
   Write-Host "Verification passed"
 } finally {
   Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue

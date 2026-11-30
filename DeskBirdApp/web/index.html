@@ -18,12 +18,10 @@
       <nav>
         <button class="nav active" data-view="home"><span>01</span>对话</button>
         <button class="nav" data-view="schedule"><span>02</span>提醒</button>
-        <button class="nav" data-view="tools"><span>03</span>工具</button>
-        <button class="nav" data-view="memory"><span>04</span>记忆</button>
       </nav>
       <div class="rail-note">
         <span class="signal"></span>
-        <p><strong id="mode">离线模式</strong><br>提醒数据保存在本机</p>
+        <p><strong id="mode">离线模式</strong><br>只展示真正可操作的对话与提醒</p>
       </div>
     </aside>
 
@@ -57,9 +55,9 @@
             </article>
           </div>
           <div class="suggestions">
-            <button data-prompt="明天有什么课">明天有什么课</button>
-            <button data-prompt="帮我算一下 (3+5)*2">算个式子</button>
-            <button data-prompt="我叫刘浩彬">记住我的名字</button>
+            <button data-prompt="明晚 8 点提醒我交软工作业">明晚交作业</button>
+            <button data-prompt="半小时后提醒我喝水">半小时后提醒</button>
+            <button data-prompt="每天 21:00 提醒我背单词">每天背单词</button>
           </div>
           <form class="composer" id="chat-form">
             <button class="mic" id="mic" type="button" aria-label="语音输入">
@@ -87,41 +85,20 @@
       <section class="view" id="view-schedule">
         <div class="wide-panel">
           <div class="section-head">
-            <div><span class="label">日程</span><h2>所有提醒</h2></div>
+            <div><span class="label">日程</span><h2>提醒中心</h2></div>
             <button class="primary" id="open-modal-2">新增提醒</button>
           </div>
+          <div class="reminder-overview" id="reminder-overview">
+            <div><strong id="stat-pending">0</strong><span>待处理</span></div>
+            <div><strong id="stat-overdue">0</strong><span>已过期</span></div>
+            <div><strong id="stat-done">0</strong><span>已完成</span></div>
+          </div>
+          <div class="segmented" id="reminder-filter">
+            <button class="active" data-status="pending">待处理</button>
+            <button data-status="all">全部</button>
+            <button data-status="done">已完成</button>
+          </div>
           <div class="schedule-grid" id="schedule-grid"></div>
-        </div>
-      </section>
-
-      <section class="view" id="view-tools">
-        <div class="wide-panel">
-          <div class="section-head">
-            <div><span class="label">能力</span><h2>9 个原有工具 + 课表查询</h2></div>
-            <span class="count-badge">10 TOOLS</span>
-          </div>
-          <div class="tool-grid" id="tool-grid"></div>
-        </div>
-      </section>
-
-      <section class="view" id="view-memory">
-        <div class="wide-panel">
-          <div class="section-head">
-            <div><span class="label">上下文</span><h2>它记住的事</h2></div>
-            <button class="ghost" id="reset-memory">清空记忆</button>
-          </div>
-          <div class="memory-card">
-            <span class="large-number" id="memory-count">0</span>
-            <p>条长期事实</p>
-            <div id="memory-list" class="memory-list"></div>
-          </div>
-          <div class="device-card">
-            <div class="section-head compact">
-              <div><span class="label">设备</span><h2>硬件连接状态</h2></div>
-              <span class="count-badge">ESP32 SIM</span>
-            </div>
-            <div id="device-list" class="device-list"></div>
-          </div>
         </div>
       </section>
     </main>
