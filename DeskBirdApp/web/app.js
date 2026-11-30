@@ -139,6 +139,7 @@ async function loadStatus() {
   const data = await api("/api/status");
   $("#mode").textContent = data.mode === "offline" ? "离线模式" : "大模型模式";
   $("#agent-status").textContent = `${data.tools} 个工具在线`;
+  state.lastEventId = data.latest_event_id || 0;
 }
 
 async function loadTools() {
@@ -314,6 +315,15 @@ function setupEvents() {
     }
     state.recognition.start();
   };
+  $("#demo-reminder").onclick = async () => {
+    try {
+      await api("/api/demo", {method: "POST", body: "{}"});
+      showToast("主动提醒将在几秒内弹出");
+      await loadReminders();
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
   $("#open-modal").onclick = openModal;
   $("#open-modal-2").onclick = openModal;
   $("#close-modal").onclick = () => $("#reminder-modal").classList.add("hidden");
@@ -353,7 +363,8 @@ async function init() {
   setupVoice();
   updateClock();
   setInterval(updateClock, 30000);
-  await Promise.all([loadStatus(), loadReminders(), loadTools()]);
+  await loadStatus();
+  await Promise.all([loadReminders(), loadTools()]);
   setInterval(pollEvents, 1000);
 }
 

@@ -47,7 +47,8 @@ class WebServerTest(unittest.TestCase):
         status, data = self.request("/api/status")
         self.assertEqual(200, status)
         self.assertEqual(10, data["tools"])
-        self.assertEqual("0.1.0-alpha.1", data["version"])
+        self.assertEqual("0.1.0-alpha.2", data["version"])
+        self.assertEqual(0, data["latest_event_id"])
 
     def test_index_is_served(self):
         request = urllib.request.Request(self.base + "/")

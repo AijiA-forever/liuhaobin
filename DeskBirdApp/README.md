@@ -40,10 +40,7 @@ python DeskBirdApp/app.py --watch 5
 
 ## 网页运行
 
-```powershell
-cd DeskBirdApp
-.\run_alpha.ps1
-```
+双击 `启动报时鸟.bat`，脚本会启动服务并打开浏览器。
 
 浏览器打开 <http://127.0.0.1:8765>。网页支持：
 
@@ -55,6 +52,9 @@ cd DeskBirdApp
 - 浏览器语音识别，失败时保留文字输入；
 - 工具状态、长期记忆查看。
 - 设备在线状态与离线降级展示。
+- “触发主动提醒演示”按钮。
+
+停止服务时双击 `停止报时鸟.bat`。
 
 ## 测试
 
@@ -62,6 +62,8 @@ cd DeskBirdApp
 python -m unittest discover -s DeskBirdApp/tests -t DeskBirdApp -v
 .\DeskBirdApp\verify_alpha.ps1
 ```
+
+也可以直接双击 `一键验收.bat`。
 
 ## 当前范围
 

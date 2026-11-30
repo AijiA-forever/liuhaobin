@@ -202,7 +202,7 @@ presentation.slides.keep([]);
   );
   addText(
     slide,
-    "报时鸟团队 · 7 人\n2026-11-23 至 2026-12-06",
+    "报时鸟团队 · 7 人\n2026-11-30 至 2026-12-13",
     { left: 76, top: 590, width: 600, height: 56 },
     { fontSize: "12pt", color: "#B7C5C0", lineSpacing: 1.3 },
   );
@@ -333,16 +333,16 @@ presentation.slides.keep([]);
     4,
     "03 / Team",
     "7 人分工覆盖架构、前端、测试、部署与演示",
-    "右侧是冲刺计划权重，左侧 Day 1 实际占比只记录已经发生的工作；Day 14 将按真实证据更新。",
+    "右侧是冲刺计划权重，左侧预冲刺实际占比只记录已有证据；正式 Sprint 从 11 月 30 日开始。",
   );
   const rows = [
-    ["成员", "角色", "负责内容", "计划权重(百分点)", "Day 1 实际(百分点)"],
+    ["成员", "角色", "负责内容", "计划权重(百分点)", "预冲刺实际(百分点)"],
     ["刘浩彬", "架构 / 后端", "Agent、Planner、Scheduler、API、测试", "28", "100"],
     ["李彦峰", "后端 / 运维", "数据库、部署、设备接口、回归", "14", "0"],
     ["段旷卓", "前端", "主界面、交互、语音、提醒气泡", "14", "0"],
     ["曲浩宾", "前端 / 文档", "视觉规范、原型落地、博客统稿", "12", "0"],
     ["邓家俊", "PM / 测试", "验收矩阵、异常测试、风险跟踪", "12", "0"],
-    ["李忠林", "测试 / 演示", "端到端执行、录屏、Vlog、答辩", "10", "0"],
+    ["李忠林", "测试 / 演示", "端到端执行、演示与答辩", "10", "0"],
     ["刘俊宁", "测试 / 文档", "数据、校对、截图、发布检查", "10", "0"],
     ["合计", "", "", "100", "100"],
   ];
@@ -368,7 +368,7 @@ presentation.slides.keep([]);
     height: 24,
   }, { fontSize: "9.5pt", color: C.inkSoft });
   slide.speakerNotes.text =
-    "分工与工作量页。明确当前实际只有 Day 1，计划权重不等于实际工时。";
+    "分工与工作量页。预冲刺实际不等于正式 Sprint 工时，Day 14 再按日志更新。";
 }
 
 // 05 14-day plan
@@ -382,10 +382,10 @@ presentation.slides.keep([]);
   );
   const rows = [
     ["阶段", "日期", "核心任务", "里程碑"],
-    ["Day 1-3", "11.23-11.25", "提醒闭环、API、记忆与异常", "核心链路可运行"],
-    ["Day 4-6", "11.26-11.28", "语音、主动播报、后台视图", "可完整演示"],
-    ["Day 7-10", "11.29-12.02", "中期评审、安全、响应式、A1-A8", "端到端回归"],
-    ["Day 11-14", "12.03-12.06", "硬件、部署、Vlog、总结、Release", "Alpha 发布"],
+    ["Day 1-3", "11.30-12.02", "提醒闭环、接口与工具联动", "核心链路可运行"],
+    ["Day 4-6", "12.03-12.05", "语音、主动播报、安全和界面", "可完整演示"],
+    ["Day 7-10", "12.06-12.09", "中期评审、部署和 A1-A10", "端到端回归"],
+    ["Day 11-14", "12.10-12.13", "回归、冻结、总结、Release", "Alpha 发布"],
   ];
   const table = slide.tables.add({
     rows: rows.length,
@@ -401,10 +401,10 @@ presentation.slides.keep([]);
   table.rows[0].height = 44;
   for (let row = 1; row < rows.length; row += 1) table.rows[row].height = 61;
   const milestones = [
-    ["Day 1", "10 工具 + 26 测试", C.orange],
+    ["基线", "10 工具 + 26 测试", C.orange],
     ["Day 7", "中期回归", C.teal],
-    ["Day 10", "A1-A8 验收", C.teal],
-    ["Day 14", "v0.1.0-alpha.1", C.orange],
+    ["Day 10", "A1-A10 验收", C.teal],
+    ["Day 14", "最终 Release", C.orange],
   ];
   milestones.forEach(([day, label, color], index) => {
     const x = 82 + index * 288;
@@ -422,31 +422,31 @@ presentation.slides.keep([]);
     "预期计划。强调不是平均排期，而是把风险高的语音和回归提前。";
 }
 
-// 06 Burndown through Day 1
+// 06 Burndown from pre-sprint baseline
 {
   const slide = addBaseSlide(
     presentation,
     6,
     "05 / Progress",
-    "Day 1 已从 80 点降到 54 点，但实际曲线只能记录到今天",
-    "图表是可编辑的原生图表。Day 2-14 的点必须在每日冲刺结束后由日志数据更新。",
+    "预冲刺已把剩余故事点从 80 降到 54，正式 Sprint 从 54 点开始",
+    "图表是可编辑的原生图表。正式 Sprint 的每日数据必须在站立会后更新。",
   );
   slide.charts.add("line", {
     position: { left: 78, top: 190, width: 760, height: 430 },
-    categories: ["Day 0", "Day 1"],
+    categories: ["计划总量", "预冲刺基线", "Sprint Day 1"],
     series: [
       {
         name: "计划剩余",
-        values: [80, 54],
+        values: [80, 54, 51],
         line: { style: "solid", fill: C.teal, width: 3 },
       },
       {
         name: "实际剩余",
-        values: [80, 54],
+        values: [80, 54, 54],
         line: { style: "solid", fill: C.orange, width: 3 },
       },
     ],
-    title: "实际燃尽进度（截至 Day 1）",
+    title: "剩余故事点：预冲刺基线与 Sprint 起点",
     titleTextStyle: { typeface: FONT, fontSize: 14, bold: true, color: C.ink },
     legend: { position: "bottom", overlay: false },
     yAxis: {
@@ -464,7 +464,7 @@ presentation.slides.keep([]);
     bold: true,
     color: C.orangeDark,
   });
-  addText(slide, "Day 1 完成故事点", { left: 908, top: 304, width: 220, height: 28 }, {
+  addText(slide, "预冲刺已完成", { left: 908, top: 304, width: 220, height: 28 }, {
     fontSize: "12pt",
     color: C.inkSoft,
   });
@@ -485,7 +485,7 @@ presentation.slides.keep([]);
     height: 72,
   }, { fontSize: "11.5pt", color: C.inkSoft, lineSpacing: 1.25 });
   slide.speakerNotes.text =
-    "进度页。今天只展示实际发生的 Day 1，不把计划值伪装成实际值。";
+    "进度页。区分预冲刺技术基线与正式 Sprint 实际数据，不把两者混在一起。";
 }
 
 // 07 Demo screenshot
@@ -525,7 +525,7 @@ presentation.slides.keep([]);
       color: C.inkSoft,
     });
   });
-  addText(slide, "现场演示：对话新增提醒 → 等 3 秒 → 主动弹窗", {
+  addText(slide, "现场演示：对话新增提醒，等待 3 秒，查看主动弹窗", {
     left: 66,
     top: 650,
     width: 760,
@@ -642,7 +642,7 @@ presentation.slides.keep([]);
   const deploy = [
     ["01", "安装 Python 3.8+"],
     ["02", "运行 verify_alpha.ps1"],
-    ["03", "运行 run_alpha.ps1"],
+    ["03", "双击 启动报时鸟.bat"],
     ["04", "浏览器打开 127.0.0.1:8765"],
   ];
   deploy.forEach(([number, text], index) => {
@@ -664,7 +664,7 @@ presentation.slides.keep([]);
     bold: true,
     color: C.orangeDark,
   });
-  addText(slide, "liuhaobin/DeskBirdApp/verify_alpha.ps1   ·   liuhaobin/DeskBirdApp/run_alpha.ps1", {
+  addText(slide, "liuhaobin/DeskBirdApp/一键验收.bat   ·   liuhaobin/DeskBirdApp/启动报时鸟.bat", {
     left: 90,
     top: 576,
     width: 1030,
@@ -887,14 +887,14 @@ presentation.slides.keep([]);
     bold: true,
     color: "#FFD4BE",
   });
-  addText(slide, "verify_alpha.ps1  →  26 测试通过  →  10 工具可用\nrun_alpha.ps1     →  127.0.0.1:8765  →  作品演示", {
+  addText(slide, "验收脚本：26 个测试通过，10 个工具可用\n启动脚本：127.0.0.1:8765，直接进入作品演示", {
     left: 74,
     top: 294,
     width: 760,
     height: 110,
   }, { fontSize: "17pt", color: "#D9E6E1", lineSpacing: 1.45 });
   addCard(slide, 72, 466, 760, 100, "#263B35", "#45665B");
-  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.1", {
+  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.2", {
     left: 94,
     top: 486,
     width: 710,
@@ -911,7 +911,7 @@ presentation.slides.keep([]);
     color: "#A9BBB4",
   });
   slide.speakerNotes.text =
-    "收尾。现场运行验收脚本，随后进入 3 分钟 Vlog；总演示控制在 10 分钟内。";
+    "收尾。现场运行验收脚本，再进入作品演示；整体汇报控制在 7 分钟内。";
 }
 
 const requirements = {

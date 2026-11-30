@@ -54,6 +54,8 @@ class AppState:
             return [event for event in self._events if event["id"] > int(event_id)]
 
     def status(self):
+        with self._state_lock:
+            latest_event_id = self._next_event_id - 1
         return {
             "mode": self.agent.mode,
             "version": APP_VERSION,
@@ -63,6 +65,7 @@ class AppState:
             "devices_online": sum(
                 1 for device in self.devices.list_devices() if device["online"]
             ),
+            "latest_event_id": latest_event_id,
         }
 
     def add_demo_reminder(self):

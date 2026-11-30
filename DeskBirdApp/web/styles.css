@@ -142,6 +142,11 @@ h1 { margin: 0; font-size: clamp(30px, 3.1vw, 48px); line-height: 1.14; letter-s
 .voice-card span { color: #a9c5bc; font-size: 10px; letter-spacing: .15em; }
 .voice-card strong { display: block; margin-top: 6px; font-size: 16px; }
 .voice-card p { margin: 8px 0 0; color: #c3d6cf; font-size: 11px; line-height: 1.5; }
+.demo-button {
+  width: 100%; margin-top: 13px; padding: 9px 10px; border: 1px solid rgba(255,255,255,.22);
+  border-radius: 9px; color: #fff; background: rgba(255,255,255,.08); font-size: 11px;
+}
+.demo-button:hover { background: rgba(255,255,255,.15); }
 .empty { padding: 26px 12px; text-align: center; color: var(--muted); font-size: 12px; }
 .wide-panel { padding: 24px; min-height: calc(100vh - 220px); }
 .schedule-grid, .tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }

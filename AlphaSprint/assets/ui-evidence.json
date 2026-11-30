@@ -2,11 +2,12 @@
   "title": "报时鸟 DeskBird",
   "status": {
     "mode": "offline",
-    "version": "0.1.0-alpha.1",
-    "server_time": "2026-11-23 16:00:37",
+    "version": "0.1.0-alpha.2",
+    "server_time": "2026-11-30 15:01:17",
     "pending_reminders": 3,
     "tools": 10,
-    "devices_online": 1
+    "devices_online": 1,
+    "latest_event_id": 1
   },
   "toolCount": 10,
   "reminderCount": 6,

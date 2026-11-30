@@ -5,6 +5,12 @@ $runRoot = Join-Path $appRoot "data\verify"
 $db = Join-Path $runRoot "verify.db"
 $memory = Join-Path $runRoot "verify-memory.json"
 New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
+if (Test-Path -LiteralPath $db) {
+  Remove-Item -LiteralPath $db -Force
+}
+if (Test-Path -LiteralPath $memory) {
+  Remove-Item -LiteralPath $memory -Force
+}
 
 Write-Host "[1/3] Running automated tests"
 python -m unittest discover -s $testRoot -t $appRoot -v
@@ -48,6 +54,41 @@ try {
     "http://127.0.0.1:8766/api/chat"
   if ($chat.reply -ne "2") {
     throw "Calculator check failed: $($chat.reply)"
+  }
+
+  $pageResponse = Invoke-WebRequest `
+    -Uri "http://127.0.0.1:8766/" `
+    -UseBasicParsing `
+    -TimeoutSec 3
+  if ($pageResponse.StatusCode -ne 200 -or $pageResponse.Content -notmatch "DeskBird") {
+    throw "Home page check failed"
+  }
+
+  $demo = Invoke-RestMethod `
+    -Method Post `
+    -ContentType "application/json" `
+    -Body ([System.Text.Encoding]::UTF8.GetBytes("{}")) `
+    "http://127.0.0.1:8766/api/demo"
+  $eventReady = $false
+  for ($attempt = 0; $attempt -lt 15; $attempt++) {
+    $events = Invoke-RestMethod `
+      "http://127.0.0.1:8766/api/events?after=0" `
+      -TimeoutSec 2
+    if (@($events.events).Count -gt 0) {
+      $eventReady = $true
+      break
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  if (-not $eventReady) {
+    throw "Due-reminder event check failed"
+  }
+
+  $devices = Invoke-RestMethod `
+    "http://127.0.0.1:8766/api/devices" `
+    -TimeoutSec 3
+  if (@($devices.devices).Count -ne 2) {
+    throw "Device status check failed"
   }
   Write-Host "Verification passed"
 } finally {
