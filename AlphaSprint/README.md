@@ -8,7 +8,7 @@
 | Vlog 25 分 | 由团队自行制作 | 不在本轮系统与答辩材料工作范围内 |
 | 冲刺总结 60 分 | `02-冲刺总结.md` | 结构与实际完成项已完成，14 天收尾数据和成员亲笔心得待补 |
 | PPT | `PPT/报时鸟-Alpha冲刺答辩.pptx` | 由答辩内容生成 |
-| Release | `v0.1.0-alpha.5` | 当前学习舱版，提交后发布 |
+| Release | [v0.1.0-alpha.5](https://github.com/Siruetto/liuhaobin/releases/tag/v0.1.0-alpha.5) | 当前学习舱版，已发布 |
 | 可复现项目 | `../DeskBirdApp/` | 对话、提醒中心、四项学习能力、52 个测试 |
 
 ## 需求对应
