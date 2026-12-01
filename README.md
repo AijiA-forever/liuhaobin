@@ -10,8 +10,8 @@
 | `DeskBird/` | 团队项目第一次作业：团队展示、选题、需求分析 |
 | `DeskBirdDesign/` | 团队项目第二次作业：原型设计、系统设计与数据库设计 |
 | `DeskBirdApp/` | 团队项目第三次作业：当前可运行系统 |
-| `AlphaSprint/` | Alpha 冲刺材料索引、截图、构建脚本、PPT 和 Vlog |
-| `AlphaSprint/docs/` | 冲刺计划、总结、演示和答辩文档 |
+| `AlphaSprint/` | Alpha 冲刺计划、总结、PPT、Vlog 和版本发布说明 |
+| `AlphaSprint/docs/` | 冲刺计划和冲刺总结 |
 | `AlphaSprint/releases/` | 各版本发布说明 |
 
 团队项目“报时鸟（DeskBird）”面向大学生，把对话、提醒、学习计划、专注训练、
@@ -22,5 +22,5 @@
 快速入口：
 
 - 系统运行：`DeskBirdApp/README.md`
-- Alpha 材料：`AlphaSprint/README.md`
+- 冲刺总结：`AlphaSprint/docs/02-冲刺总结.md`
 - 当前 PPT：`AlphaSprint/PPT/报时鸟-Alpha冲刺答辩-v0.1.0-alpha.7.pptx`
