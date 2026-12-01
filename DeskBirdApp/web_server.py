@@ -119,6 +119,9 @@ def create_server(state, host="127.0.0.1", port=0):
                         "reminders": self.app_state.scheduler.list("pending"),
                         "tasks": self.app_state.time_store.list_tasks("pending"),
                         "exams": self.app_state.time_store.list_exams(),
+                        "focus": self.app_state.time_store.focus_overview(
+                            self.app_state.clock()
+                        ),
                     }
                 )
                 return
@@ -127,6 +130,8 @@ def create_server(state, host="127.0.0.1", port=0):
                     {
                         "notes": self.app_state.knowledge_store.list_notes(),
                         "cards": self.app_state.knowledge_store.due_cards(),
+                        "mistakes": self.app_state.knowledge_store.list_mistakes(),
+                        "weak_points": self.app_state.knowledge_store.weak_points(),
                     }
                 )
                 return
@@ -244,6 +249,15 @@ def create_server(state, host="127.0.0.1", port=0):
                     )
                     self._json({"blocks": blocks})
                     return
+                if path == "/api/time/focus/start":
+                    focus = self.app_state.time_store.start_focus(
+                        body.get("title", ""),
+                        body.get("task_id"),
+                        body.get("planned_minutes", 25),
+                        now=self.app_state.clock(),
+                    )
+                    self._json({"focus": focus}, status=201)
+                    return
                 if path == "/api/knowledge/notes":
                     note = self.app_state.knowledge_store.add_note(
                         body.get("title"),
@@ -251,6 +265,18 @@ def create_server(state, host="127.0.0.1", port=0):
                         body.get("course", ""),
                     )
                     self._json({"note": note}, status=201)
+                    return
+                if path == "/api/knowledge/mistakes":
+                    mistake = self.app_state.knowledge_store.add_mistake(
+                        body.get("question"),
+                        body.get("correct_answer"),
+                        body.get("my_answer", ""),
+                        body.get("course", ""),
+                        body.get("topic", ""),
+                        body.get("explanation", ""),
+                        now=self.app_state.clock(),
+                    )
+                    self._json({"mistake": mistake}, status=201)
                     return
                 if path == "/api/time/exams":
                     exam = self.app_state.time_store.add_exam(
@@ -283,6 +309,28 @@ def create_server(state, host="127.0.0.1", port=0):
                         return
                     self._json({"ok": True})
                     return
+                focus_match = re.fullmatch(
+                    r"/api/time/focus/(\d+)/(pause|resume|finish)", path
+                )
+                if focus_match:
+                    focus_id = int(focus_match.group(1))
+                    action = focus_match.group(2)
+                    if action == "pause":
+                        focus = self.app_state.time_store.pause_focus(
+                            focus_id,
+                            body.get("reason"),
+                            now=self.app_state.clock(),
+                        )
+                    elif action == "resume":
+                        focus = self.app_state.time_store.resume_focus(
+                            focus_id, now=self.app_state.clock()
+                        )
+                    else:
+                        focus = self.app_state.time_store.finish_focus(
+                            focus_id, now=self.app_state.clock()
+                        )
+                    self._json({"focus": focus})
+                    return
                 card_match = re.fullmatch(
                     r"/api/knowledge/cards/(\d+)/answer", path
                 )
@@ -294,6 +342,20 @@ def create_server(state, host="127.0.0.1", port=0):
                         self._json({"error": "没有找到该复习卡"}, status=404)
                         return
                     self._json({"card": card})
+                    return
+                mistake_match = re.fullmatch(
+                    r"/api/knowledge/mistakes/(\d+)/review", path
+                )
+                if mistake_match:
+                    mistake = self.app_state.knowledge_store.review_mistake(
+                        int(mistake_match.group(1)),
+                        bool(body.get("mastered", True)),
+                        now=self.app_state.clock(),
+                    )
+                    if mistake is None:
+                        self._json({"error": "没有找到该错题"}, status=404)
+                        return
+                    self._json({"mistake": mistake})
                     return
                 exam_match = re.fullmatch(
                     r"/api/time/exams/(\d+)/generate", path

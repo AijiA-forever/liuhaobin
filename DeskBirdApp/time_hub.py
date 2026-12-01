@@ -13,6 +13,7 @@ from study_common import (
 
 
 StudyError = DomainError
+FOCUS_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
 class TimeStore:
@@ -40,6 +41,26 @@ class TimeStore:
                     scope TEXT NOT NULL,
                     daily_minutes INTEGER NOT NULL DEFAULT 90,
                     created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS focus_session (
+                    focus_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    task_id INTEGER,
+                    title TEXT NOT NULL,
+                    planned_minutes INTEGER NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'running',
+                    started_at TEXT NOT NULL,
+                    accumulated_seconds INTEGER NOT NULL DEFAULT 0,
+                    segment_started_at TEXT,
+                    completed_at TEXT,
+                    interruption_count INTEGER NOT NULL DEFAULT 0,
+                    last_interruption_reason TEXT NOT NULL DEFAULT ''
+                );
+                CREATE TABLE IF NOT EXISTS focus_interruption (
+                    interruption_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    focus_id INTEGER NOT NULL,
+                    reason TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(focus_id) REFERENCES focus_session(focus_id)
                 );
                 """
             )
@@ -247,6 +268,200 @@ class TimeStore:
                 )
             )
         return created
+
+    def start_focus(self, title="", task_id=None, planned_minutes=25, now=None):
+        current = now_or_default(now)
+        with connect_database(self.db_path) as connection:
+            active = connection.execute(
+                "SELECT focus_id FROM focus_session "
+                "WHERE status IN ('running', 'paused') LIMIT 1"
+            ).fetchone()
+        if active:
+            raise StudyError("已有进行中的专注会话，请先结束")
+        task = None
+        if task_id not in (None, ""):
+            try:
+                task = self.get_task(int(task_id))
+            except (TypeError, ValueError):
+                raise StudyError("关联任务编号不正确")
+            if task is None or task["status"] != "pending":
+                raise StudyError("没有找到可关联的待完成学习任务")
+        name = (title or "").strip() or (task["title"] if task else "")
+        if not name:
+            raise StudyError("专注主题或关联任务不能为空")
+        try:
+            minutes = int(planned_minutes)
+        except (TypeError, ValueError):
+            raise StudyError("计划专注时长格式不正确")
+        if not 5 <= minutes <= 180:
+            raise StudyError("计划专注时长应在 5 到 180 分钟之间")
+        with connect_database(self.db_path) as connection:
+            cursor = connection.execute(
+                "INSERT INTO focus_session"
+                "(task_id, title, planned_minutes, status, started_at, segment_started_at) "
+                "VALUES (?, ?, ?, 'running', ?, ?)",
+                (
+                    task["task_id"] if task else None,
+                    name,
+                    minutes,
+                    current.strftime(FOCUS_TIME_FORMAT),
+                    current.strftime(FOCUS_TIME_FORMAT),
+                ),
+            )
+            focus_id = cursor.lastrowid
+        return self.get_focus(focus_id, current)
+
+    def get_focus(self, focus_id, now=None):
+        with connect_database(self.db_path) as connection:
+            row = connection.execute(
+                "SELECT * FROM focus_session WHERE focus_id = ?", (int(focus_id),)
+            ).fetchone()
+        return self._focus_dict(row, now_or_default(now)) if row else None
+
+    def active_focus(self, now=None):
+        with connect_database(self.db_path) as connection:
+            row = connection.execute(
+                "SELECT * FROM focus_session "
+                "WHERE status IN ('running', 'paused') "
+                "ORDER BY focus_id DESC LIMIT 1"
+            ).fetchone()
+        return self._focus_dict(row, now_or_default(now)) if row else None
+
+    def list_focus_sessions(self, limit=8, now=None):
+        with connect_database(self.db_path) as connection:
+            rows = connection.execute(
+                "SELECT * FROM focus_session "
+                "ORDER BY CASE status WHEN 'running' THEN 0 "
+                "WHEN 'paused' THEN 1 ELSE 2 END, focus_id DESC LIMIT ?",
+                (max(1, int(limit)),),
+            ).fetchall()
+        current = now_or_default(now)
+        return [self._focus_dict(row, current) for row in rows]
+
+    def pause_focus(self, focus_id, reason, now=None):
+        current = now_or_default(now)
+        text = (reason or "").strip()
+        if not text:
+            raise StudyError("请选择或填写打断原因")
+        with connect_database(self.db_path) as connection:
+            row = connection.execute(
+                "SELECT * FROM focus_session WHERE focus_id = ?", (int(focus_id),)
+            ).fetchone()
+            if row is None:
+                raise StudyError("没有找到该专注会话")
+            if row["status"] != "running":
+                raise StudyError("只有进行中的专注会话可以记录打断")
+            seconds = int(row["accumulated_seconds"]) + self._segment_seconds(
+                row["segment_started_at"], current
+            )
+            connection.execute(
+                "UPDATE focus_session SET status = 'paused', accumulated_seconds = ?, "
+                "segment_started_at = NULL, interruption_count = interruption_count + 1, "
+                "last_interruption_reason = ? WHERE focus_id = ?",
+                (seconds, text, int(focus_id)),
+            )
+            connection.execute(
+                "INSERT INTO focus_interruption(focus_id, reason, created_at) "
+                "VALUES (?, ?, ?)",
+                (int(focus_id), text, current.strftime(FOCUS_TIME_FORMAT)),
+            )
+        return self.get_focus(focus_id, current)
+
+    def resume_focus(self, focus_id, now=None):
+        current = now_or_default(now)
+        with connect_database(self.db_path) as connection:
+            cursor = connection.execute(
+                "UPDATE focus_session SET status = 'running', segment_started_at = ? "
+                "WHERE focus_id = ? AND status = 'paused'",
+                (current.strftime(FOCUS_TIME_FORMAT), int(focus_id)),
+            )
+        if not cursor.rowcount:
+            raise StudyError("没有找到可继续的暂停会话")
+        return self.get_focus(focus_id, current)
+
+    def finish_focus(self, focus_id, now=None):
+        current = now_or_default(now)
+        with connect_database(self.db_path) as connection:
+            row = connection.execute(
+                "SELECT * FROM focus_session WHERE focus_id = ?", (int(focus_id),)
+            ).fetchone()
+            if row is None:
+                raise StudyError("没有找到该专注会话")
+            if row["status"] not in ("running", "paused"):
+                raise StudyError("该专注会话已经结束")
+            seconds = int(row["accumulated_seconds"])
+            if row["status"] == "running":
+                seconds += self._segment_seconds(row["segment_started_at"], current)
+            connection.execute(
+                "UPDATE focus_session SET status = 'completed', accumulated_seconds = ?, "
+                "segment_started_at = NULL, completed_at = ? WHERE focus_id = ?",
+                (seconds, current.strftime(FOCUS_TIME_FORMAT), int(focus_id)),
+            )
+        return self.get_focus(focus_id, current)
+
+    def focus_overview(self, now=None):
+        current = now_or_default(now)
+        sessions = self.list_focus_sessions(limit=8, now=current)
+        active = next(
+            (item for item in sessions if item["status"] in ("running", "paused")),
+            None,
+        )
+        today = current.strftime(DATE_FORMAT)
+        completed_today = [
+            item
+            for item in sessions
+            if item["status"] == "completed"
+            and (item["completed_at"] or "")[:10] == today
+        ]
+        total_seconds = sum(item["actual_seconds"] for item in completed_today)
+        interruptions = sum(
+            item["interruption_count"] for item in completed_today
+        )
+        average_minutes = (
+            round(total_seconds / 60 / len(completed_today), 1)
+            if completed_today
+            else 0
+        )
+        if not completed_today:
+            recommended_minutes = 25
+        elif average_minutes < 20:
+            recommended_minutes = 25
+        elif average_minutes < 45:
+            recommended_minutes = 45
+        else:
+            recommended_minutes = min(60, max(45, int(round(average_minutes / 5) * 5)))
+        return {
+            "active": active,
+            "sessions": sessions,
+            "today": {
+                "sessions": len(completed_today),
+                "minutes": round(total_seconds / 60, 1),
+                "interruptions": interruptions,
+                "average_minutes": average_minutes,
+            },
+            "recommended_minutes": recommended_minutes,
+        }
+
+    @staticmethod
+    def _segment_seconds(started_at, current):
+        if not started_at:
+            return 0
+        started = datetime.datetime.strptime(started_at, FOCUS_TIME_FORMAT)
+        return max(0, int((current - started).total_seconds()))
+
+    def _focus_dict(self, row, current):
+        item = dict(row)
+        seconds = int(item["accumulated_seconds"])
+        if item["status"] == "running":
+            seconds += self._segment_seconds(item["segment_started_at"], current)
+        planned_seconds = int(item["planned_minutes"]) * 60
+        item["actual_seconds"] = seconds
+        item["actual_minutes"] = round(seconds / 60, 1)
+        item["remaining_seconds"] = max(0, planned_seconds - seconds)
+        item["completion_percent"] = min(
+            100, int(round(seconds / planned_seconds * 100))
+        )
+        return item
 
 
 def split_topics(scope):

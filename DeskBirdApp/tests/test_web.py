@@ -47,7 +47,7 @@ class WebServerTest(unittest.TestCase):
         status, data = self.request("/api/status")
         self.assertEqual(200, status)
         self.assertEqual(10, data["tools"])
-        self.assertEqual("0.1.0-alpha.6", data["version"])
+        self.assertEqual("0.1.0-alpha.7", data["version"])
         self.assertEqual(0, data["latest_event_id"])
 
     def test_index_is_served(self):
@@ -143,10 +143,13 @@ class WebServerTest(unittest.TestCase):
     def test_learning_domain_overviews(self):
         status, time_data = self.request("/api/time/overview")
         self.assertEqual(200, status)
-        self.assertEqual({"reminders", "tasks", "exams"}, set(time_data))
+        self.assertEqual({"reminders", "tasks", "exams", "focus"}, set(time_data))
         self.assertEqual([], time_data["tasks"])
         _, knowledge_data = self.request("/api/knowledge/overview")
-        self.assertEqual({"notes", "cards"}, set(knowledge_data))
+        self.assertEqual(
+            {"notes", "cards", "mistakes", "weak_points"},
+            set(knowledge_data),
+        )
         self.assertEqual([], knowledge_data["notes"])
         _, reading_data = self.request("/api/reading/overview")
         self.assertEqual({"papers"}, set(reading_data))
@@ -224,6 +227,58 @@ class WebServerTest(unittest.TestCase):
         )
         self.assertEqual(201, status)
         self.assertIn("方法：", data["paper"]["outline"])
+
+    def test_focus_session_endpoints(self):
+        status, created = self.request(
+            "/api/time/focus/start",
+            "POST",
+            {"title": "复习数据库", "planned_minutes": 45},
+        )
+        self.assertEqual(201, status)
+        focus_id = created["focus"]["focus_id"]
+        _, paused = self.request(
+            "/api/time/focus/{}/pause".format(focus_id),
+            "POST",
+            {"reason": "回复消息"},
+        )
+        self.assertEqual("paused", paused["focus"]["status"])
+        _, resumed = self.request(
+            "/api/time/focus/{}/resume".format(focus_id),
+            "POST",
+            {},
+        )
+        self.assertEqual("running", resumed["focus"]["status"])
+        _, finished = self.request(
+            "/api/time/focus/{}/finish".format(focus_id),
+            "POST",
+            {},
+        )
+        self.assertEqual("completed", finished["focus"]["status"])
+
+    def test_mistake_endpoint_creates_weak_point(self):
+        status, created = self.request(
+            "/api/knowledge/mistakes",
+            "POST",
+            {
+                "question": "事务的原子性是什么？",
+                "correct_answer": "全部成功或全部失败",
+                "my_answer": "部分成功",
+                "course": "数据库",
+                "topic": "事务",
+            },
+        )
+        self.assertEqual(201, status)
+        mistake_id = created["mistake"]["mistake_id"]
+        _, overview = self.request("/api/knowledge/overview")
+        self.assertEqual("事务", overview["weak_points"][0]["topic"])
+        _, reviewed = self.request(
+            "/api/knowledge/mistakes/{}/review".format(mistake_id),
+            "POST",
+            {"mastered": True},
+        )
+        self.assertEqual("mastered", reviewed["mistake"]["status"])
+        _, after_review = self.request("/api/knowledge/overview")
+        self.assertEqual([], after_review["weak_points"])
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ const assetsDir = path.join(workspaceDir, "assets");
 const buildDir = path.join(workspaceDir, "build", "deck");
 const previewDir = path.join(buildDir, "previews");
 const finalDir = path.join(workspaceDir, "PPT");
-const finalPath = path.join(finalDir, "报时鸟-Alpha冲刺答辩-v0.1.0-alpha.6.pptx");
+const finalPath = path.join(finalDir, "报时鸟-Alpha冲刺答辩-v0.1.0-alpha.7.pptx");
 const skillDir =
   "C:\\Users\\Sirue'tto\\.codex\\plugins\\cache\\openai-primary-runtime\\presentations\\26.1116.12020\\skills\\presentations";
 const nodeModules =
@@ -275,11 +275,11 @@ presentation.slides.keep([]);
     color: C.inkSoft,
     alignment: "right",
   });
-  addMetric(slide, 66, 574, "53", "自动化测试通过", C.teal);
+  addMetric(slide, 66, 574, "58", "自动化测试通过", C.teal);
   addMetric(slide, 260, 574, "4", "独立功能入口", C.teal);
   addMetric(slide, 454, 574, "0", "第三方运行依赖", C.teal);
   slide.speakerNotes.text =
-    "这一页只讲结果：产品聚焦对话、时间、知识和阅读四个入口，保留 53 个测试保证核心链路。";
+    "这一页只讲结果：产品聚焦对话、时间、知识和阅读四个入口，保留 58 个测试保证核心链路。";
 }
 
 // 03 New practical capabilities
@@ -299,15 +299,15 @@ presentation.slides.keep([]);
   );
   await addPng(
     slide,
-    "09-知识域-课程复习.png",
+    "12-时间域-专注训练.png",
     {left: 350, top: 190, width: 266, height: 166},
-    "课程复习与复习卡",
+    "时间域：专注、打断与恢复",
   );
   await addPng(
     slide,
-    "10-时间域-考试冲刺.png",
+    "13-知识域-薄弱点.png",
     {left: 634, top: 190, width: 266, height: 166},
-    "考试冲刺计划",
+    "知识域：薄弱知识点排名",
   );
   await addPng(
     slide,
@@ -316,9 +316,9 @@ presentation.slides.keep([]);
     "论文阅读提纲",
   );
   const features = [
-    ["对话 / 入口", "自然语言发起任务，不保存独立业务数据"],
-    ["时间 / A+C", "提醒协同、今日计划、考试冲刺同一域"],
-    ["知识 / B", "笔记摘要、关键词和间隔复习卡"],
+    ["时间 / A+C", "提醒、今日计划和考试冲刺"],
+    ["时间 / E", "专注计时、打断记录和建议时长"],
+    ["知识 / B+H", "间隔复习、错题本和薄弱点"],
     ["阅读 / G", "论文队列、结构化提纲和阅读状态"],
   ];
   features.forEach(([title, detail], index) => {
@@ -333,7 +333,7 @@ presentation.slides.keep([]);
       lineSpacing: 1.35,
     });
   });
-  addText(slide, "只共享底层能力：SQLite 连接、文本切分与统一错误；三个业务域互不调用。", {
+  addText(slide, "执行闭环从任务到专注；复习闭环从笔记到复习卡，再到薄弱点。", {
     left: 66,
     top: 555,
     width: 1118,
@@ -345,7 +345,7 @@ presentation.slides.keep([]);
     alignment: "center",
   });
   slide.speakerNotes.text =
-    "重组后，提醒与任务留在时间域，复习卡只属于知识域，论文提纲只属于阅读域；对话只负责入口。";
+    "时间域新增专注执行，知识域新增错题与薄弱点；三个业务域仍互不调用。";
 }
 
 // 04 Team division and workload
@@ -746,14 +746,14 @@ presentation.slides.keep([]);
     "测试先覆盖最容易出错的边界，再做演示",
     "测试工具为 Python unittest、PowerShell 一键验收和 Playwright 真实页面检查。",
   );
-  addMetric(slide, 70, 164, "53", "自动化测试全部通过", C.teal);
+  addMetric(slide, 70, 164, "58", "自动化测试全部通过", C.teal);
   addMetric(slide, 250, 164, "4", "真实主入口可操作", C.teal);
   addMetric(slide, 430, 164, "0", "第三方运行依赖", C.teal);
   slide.charts.add("bar", {
     position: { left: 690, top: 176, width: 480, height: 400 },
     categories: ["端到端", "意图解析", "调度与冲突", "学习与网页"],
-    series: [{ name: "测试数", values: [5, 16, 11, 21], fill: C.orange }],
-    title: "53 个测试的覆盖分布",
+    series: [{ name: "测试数", values: [5, 16, 11, 26], fill: C.orange }],
+    title: "58 个测试的覆盖分布",
     titleTextStyle: { typeface: FONT, fontSize: 14, bold: true, color: C.ink },
     barOptions: { direction: "bar", grouping: "clustered", gapWidth: 44 },
     hasLegend: false,
@@ -794,7 +794,7 @@ presentation.slides.keep([]);
     height: 30,
   }, { fontSize: "11pt", bold: true, color: C.teal });
   slide.speakerNotes.text =
-    "测试页。53 个通过是当前事实，不声称覆盖率 100%，也不声称硬件已经接入。";
+    "测试页。58 个通过是当前事实，不声称覆盖率 100%，也不声称硬件已经接入。";
 }
 
 // 12 Acceptance matrix
@@ -910,14 +910,14 @@ presentation.slides.keep([]);
     bold: true,
     color: "#FFD4BE",
   });
-  addText(slide, "验收脚本：53 个测试通过，核心流程可运行\n启动脚本：127.0.0.1:8765，直接进入作品演示", {
+  addText(slide, "验收脚本：58 个测试通过，核心流程可运行\n启动脚本：127.0.0.1:8765，直接进入作品演示", {
     left: 74,
     top: 294,
     width: 760,
     height: 110,
   }, { fontSize: "17pt", color: "#D9E6E1", lineSpacing: 1.45 });
   addCard(slide, 72, 466, 760, 100, "#263B35", "#45665B");
-  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.6", {
+  addText(slide, "GitHub  github.com/Siruetto/liuhaobin\nAlpha 材料  liuhaobin/AlphaSprint/  ·  Release  v0.1.0-alpha.7", {
     left: 94,
     top: 486,
     width: 710,

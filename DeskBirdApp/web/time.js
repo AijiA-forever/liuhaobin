@@ -1,6 +1,13 @@
 const timeState = {
   tasks: [],
   exams: [],
+  focus: {
+    active: null,
+    sessions: [],
+    today: {},
+    recommended_minutes: 25,
+  },
+  focusFetchedAt: Date.now(),
 };
 
 function todayString() {
@@ -33,9 +40,156 @@ async function refreshTime() {
   const data = await api("/api/time/overview");
   timeState.tasks = data.tasks || [];
   timeState.exams = data.exams || [];
+  timeState.focus = data.focus || timeState.focus;
+  timeState.focusFetchedAt = Date.now();
+  renderFocusTaskOptions();
   renderTimeTasks();
+  renderFocus();
   renderExams();
   await refreshReminders();
+}
+
+function renderFocusTaskOptions() {
+  const select = $("#focus-task");
+  const selected = select.value;
+  select.replaceChildren(new Option("不关联任务", ""));
+  timeState.tasks.forEach((task) => {
+    select.appendChild(new Option(`${task.title} · ${task.course || "未分类"}`, task.task_id));
+  });
+  if (Array.from(select.options).some((option) => option.value === selected)) {
+    select.value = selected;
+  }
+}
+
+function focusSeconds(focus) {
+  if (!focus) return 0;
+  if (focus.status !== "running") return Number(focus.actual_seconds || 0);
+  return Number(focus.actual_seconds || 0) +
+    Math.floor((Date.now() - timeState.focusFetchedAt) / 1000);
+}
+
+function clockText(seconds) {
+  const value = Math.max(0, Number(seconds || 0));
+  const minutes = Math.floor(value / 60);
+  const rest = value % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+}
+
+async function changeFocus(focusId, action, body = {}) {
+  try {
+    await api(`/api/time/focus/${focusId}/${action}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    await refreshTime();
+    showToast(
+      {pause: "打断已记录", resume: "专注已继续", finish: "专注记录已保存"}[action],
+    );
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+function renderFocus() {
+  const activeNode = $("#focus-active");
+  const active = timeState.focus.active;
+  activeNode.replaceChildren();
+  if (!active) {
+    activeNode.innerHTML = '<div class="empty">还没有进行中的专注。选一个任务或填写主题后开始。</div>';
+  } else {
+    const seconds = focusSeconds(active);
+    const percent = Math.min(
+      100,
+      Math.round(seconds / Math.max(1, active.planned_minutes * 60) * 100),
+    );
+    const header = document.createElement("div");
+    header.className = "focus-header";
+    const title = document.createElement("div");
+    const label = document.createElement("span");
+    label.textContent = active.status === "running" ? "正在专注" : "已暂停";
+    const heading = document.createElement("h3");
+    heading.textContent = active.title;
+    title.append(label, heading);
+    const clock = document.createElement("strong");
+    clock.id = "focus-clock";
+    clock.textContent = clockText(seconds);
+    header.append(title, clock);
+    const track = document.createElement("div");
+    track.className = "focus-track";
+    const fill = document.createElement("i");
+    fill.style.width = `${percent}%`;
+    track.appendChild(fill);
+    const detail = document.createElement("p");
+    detail.textContent =
+      `计划 ${active.planned_minutes} 分钟 · 完成 ${percent}% · ` +
+      `已记录 ${active.interruption_count} 次打断`;
+    if (active.last_interruption_reason) {
+      detail.textContent += ` · 最近：${active.last_interruption_reason}`;
+    }
+    const actions = document.createElement("div");
+    actions.className = "focus-actions";
+    if (active.status === "running") {
+      const reason = document.createElement("select");
+      reason.id = "focus-pause-reason";
+      ["回复消息", "走神", "环境干扰", "其他"].forEach((item) => {
+        reason.appendChild(new Option(item, item));
+      });
+      const pause = document.createElement("button");
+      pause.textContent = "记录打断并暂停";
+      pause.onclick = () => changeFocus(
+        active.focus_id,
+        "pause",
+        {reason: reason.value},
+      );
+      actions.append(reason, pause);
+    } else {
+      const resume = document.createElement("button");
+      resume.textContent = "继续专注";
+      resume.className = "primary";
+      resume.onclick = () => changeFocus(active.focus_id, "resume");
+      actions.appendChild(resume);
+    }
+    const finish = document.createElement("button");
+    finish.textContent = "结束这一轮";
+    finish.onclick = () => changeFocus(active.focus_id, "finish");
+    actions.appendChild(finish);
+    activeNode.append(header, track, detail, actions);
+  }
+  const stats = timeState.focus.today || {};
+  $("#focus-today-minutes").textContent = stats.minutes || 0;
+  $("#focus-today-sessions").textContent = stats.sessions || 0;
+  $("#focus-interruptions").textContent = stats.interruptions || 0;
+  $("#focus-recommendation").textContent =
+    timeState.focus.recommended_minutes || 25;
+
+  const list = $("#focus-list");
+  list.replaceChildren();
+  const recent = (timeState.focus.sessions || []).filter(
+    (session) => session.status !== "running" && session.status !== "paused",
+  );
+  if (!recent.length) {
+    list.innerHTML = '<div class="empty">完成一轮专注后，这里会留下可复盘记录。</div>';
+    return;
+  }
+  recent.forEach((session) => {
+    const item = createTimeItem(
+      session.title,
+      `${session.completed_at || session.started_at} · ${session.actual_minutes} 分钟`,
+    );
+    const detail = document.createElement("p");
+    detail.textContent =
+      `完成 ${session.completion_percent}% · ${session.interruption_count} 次打断`;
+    item.appendChild(detail);
+    list.appendChild(item);
+  });
+}
+
+function tickFocusClock() {
+  const clock = $("#focus-clock");
+  if (!clock || !timeState.focus.active || timeState.focus.active.status !== "running") {
+    return;
+  }
+  clock.textContent = clockText(focusSeconds(timeState.focus.active));
 }
 
 function renderTimeTasks() {
@@ -125,6 +279,25 @@ function renderExams() {
 function setupTimeForms() {
   $("#task-form").elements.due_at.value = localDateTime(24);
   $("#plan-day").value = todayString();
+  $("#focus-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target).entries());
+    data.planned_minutes = Number(data.planned_minutes);
+    if (data.task_id) data.task_id = Number(data.task_id);
+    try {
+      await api("/api/time/focus/start", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      event.target.reset();
+      event.target.elements.planned_minutes.value =
+        timeState.focus.recommended_minutes || 25;
+      await refreshTime();
+      showToast("专注计时已开始");
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
   $("#task-form").onsubmit = async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target).entries());
@@ -180,6 +353,7 @@ function setupTimeForms() {
   document.querySelector('[data-view="time"]').addEventListener("click", () => {
     refreshTime().catch((error) => showToast(error.message));
   });
+  setInterval(tickFocusClock, 1000);
 }
 
 setupTimeForms();

@@ -2,8 +2,8 @@
   "title": "报时鸟 DeskBird",
   "status": {
     "mode": "offline",
-    "version": "0.1.0-alpha.6",
-    "server_time": "2026-11-30 19:26:53",
+    "version": "0.1.0-alpha.7",
+    "server_time": "2026-12-01 16:36:01",
     "pending_reminders": 3,
     "tools": 10,
     "latest_event_id": 1
@@ -23,10 +23,12 @@
   ],
   "documentSize": [
     1440,
-    1722
+    2305
   ],
   "horizontalOverflow": false,
   "homeReminderActions": 0,
   "timeReminderActions": 6,
+  "focusReady": true,
+  "weakPointsReady": true,
   "pageErrors": []
 }

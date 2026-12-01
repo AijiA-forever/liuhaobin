@@ -19,7 +19,7 @@ from reminder_toolbox import ReminderToolBox  # noqa: E402
 DATA_DIR = os.path.join(APP_ROOT, "data")
 DEFAULT_DB = os.path.join(DATA_DIR, "deskbird.db")
 DEFAULT_MEMORY = os.path.join(DATA_DIR, "memory.json")
-APP_VERSION = "0.1.0-alpha.6"
+APP_VERSION = "0.1.0-alpha.7"
 
 
 def create_agent(db_path=None, memory_path=None, clock=None):

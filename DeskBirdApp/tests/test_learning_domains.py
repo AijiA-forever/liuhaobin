@@ -46,7 +46,9 @@ class LearningDomainsTest(unittest.TestCase):
 
     def test_answer_card_schedules_next_review(self):
         self.knowledge_store.add_note(
-            "测试", "软件测试可以发现缺陷。回归测试保证修改没有破坏功能。"
+            "测试",
+            "软件测试可以发现缺陷。回归测试保证修改没有破坏功能。",
+            now=self.now,
         )
         card = self.knowledge_store.due_cards("2026-11-30")[0]
         updated = self.knowledge_store.answer_card(card["card_id"], True, self.now)
@@ -78,6 +80,55 @@ class LearningDomainsTest(unittest.TestCase):
     def test_rejects_empty_task(self):
         with self.assertRaises(DomainError):
             self.time_store.add_task("", "2026-12-01 20:00")
+
+    def test_focus_pauses_resumes_and_tracks_interruptions(self):
+        focus = self.time_store.start_focus(
+            "复习数据库", planned_minutes=45, now=self.now
+        )
+        paused = self.time_store.pause_focus(
+            focus["focus_id"],
+            "回复消息",
+            now=self.now + datetime.timedelta(minutes=10),
+        )
+        self.assertEqual("paused", paused["status"])
+        self.assertEqual(600, paused["actual_seconds"])
+        resumed = self.time_store.resume_focus(
+            focus["focus_id"], now=self.now + datetime.timedelta(minutes=20)
+        )
+        self.assertEqual("running", resumed["status"])
+        completed = self.time_store.finish_focus(
+            focus["focus_id"], now=self.now + datetime.timedelta(minutes=40)
+        )
+        self.assertEqual(1800, completed["actual_seconds"])
+        self.assertEqual(1, completed["interruption_count"])
+
+    def test_focus_rejects_a_second_active_session(self):
+        self.time_store.start_focus("第一轮", now=self.now)
+        with self.assertRaises(DomainError):
+            self.time_store.start_focus("第二轮", now=self.now)
+
+    def test_mistakes_and_wrong_cards_form_weak_points(self):
+        self.knowledge_store.add_mistake(
+            "事务的原子性是什么？",
+            "全部成功或全部失败",
+            my_answer="部分成功",
+            course="数据库",
+            topic="数据库复习",
+            now=self.now,
+        )
+        self.knowledge_store.add_note(
+            "数据库复习",
+            "事务具有原子性。事务还要保证一致性。",
+            course="数据库",
+            now=self.now,
+        )
+        card = self.knowledge_store.due_cards("2026-11-30")[0]
+        self.knowledge_store.answer_card(card["card_id"], False, self.now)
+        weak = self.knowledge_store.weak_points()
+        self.assertEqual("数据库复习", weak[0]["topic"])
+        self.assertEqual(1, weak[0]["mistake_count"])
+        self.assertEqual(1, weak[0]["wrong_card_count"])
+        self.assertEqual(3, weak[0]["score"])
 
 
 if __name__ == "__main__":

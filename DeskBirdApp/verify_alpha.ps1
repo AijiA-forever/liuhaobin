@@ -105,7 +105,13 @@ try {
   $readingData = Invoke-RestMethod `
     "http://127.0.0.1:8766/api/reading/overview" `
     -TimeoutSec 3
-  if ($null -eq $timeData.tasks -or $null -eq $knowledgeData.cards -or $null -eq $readingData.papers) {
+  if (
+    $null -eq $timeData.tasks -or
+    $null -eq $timeData.focus -or
+    $null -eq $knowledgeData.cards -or
+    $null -eq $knowledgeData.weak_points -or
+    $null -eq $readingData.papers
+  ) {
     throw "Learning feature domain check failed"
   }
   Write-Host "Verification passed"

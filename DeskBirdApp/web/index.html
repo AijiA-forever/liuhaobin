@@ -135,6 +135,38 @@
             </div>
           </div>
 
+          <div class="domain-section" id="focus-section">
+            <div class="section-head compact">
+              <div><span class="label">专注训练</span><h2>计划之后，记录真正专注了多久</h2></div>
+            </div>
+            <form class="study-form" id="focus-form">
+              <label>关联学习任务<select id="focus-task" name="task_id"><option value="">不关联任务</option></select></label>
+              <label>本次专注主题<input name="title" placeholder="留空则使用关联任务名称"></label>
+              <label>计划分钟<input name="planned_minutes" type="number" min="5" max="180" value="25" required></label>
+              <button class="primary" type="submit">开始专注</button>
+            </form>
+            <div class="focus-board">
+              <div class="focus-active" id="focus-active"></div>
+              <div class="focus-stats">
+                <div><strong id="focus-today-minutes">0</strong><span>今日专注分钟</span></div>
+                <div><strong id="focus-today-sessions">0</strong><span>完成轮次</span></div>
+                <div><strong id="focus-interruptions">0</strong><span>记录打断</span></div>
+                <div><strong id="focus-recommendation">25</strong><span>建议下一轮分钟</span></div>
+              </div>
+            </div>
+            <div class="study-columns">
+              <div><h3>最近专注记录</h3><div class="study-list" id="focus-list"></div></div>
+              <div>
+                <h3>怎么记录</h3>
+                <div class="study-item">
+                  <h4>打断时先暂停</h4>
+                  <p>选择“回复消息、走神、环境、其他”等原因后再继续。暂停时间不会被算进有效专注时长。</p>
+                  <p>结束后会显示实际专注分钟、完成比例和今日打断次数。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="domain-section">
             <div class="section-head compact">
               <div><span class="label">考试冲刺</span><h2>按考试日期拆分复习任务</h2></div>
@@ -166,6 +198,24 @@
           <div class="study-columns">
             <div><h3>课程笔记</h3><div class="study-list" id="note-list"></div></div>
             <div><h3>今日复习卡</h3><div class="study-list" id="card-list"></div></div>
+          </div>
+          <div class="domain-section">
+            <div class="section-head compact">
+              <div><span class="label">错题与薄弱点</span><h2>复习卡答错和手录错题会一起进入排名</h2></div>
+            </div>
+            <form class="study-form mistake-form" id="mistake-form">
+              <label>课程<input name="course" placeholder="数据库原理"></label>
+              <label>知识点<input name="topic" required placeholder="事务"></label>
+              <label>题目<input name="question" required placeholder="事务的原子性是什么？"></label>
+              <label>我的答案<input name="my_answer" placeholder="部分成功"></label>
+              <label>正确答案<input name="correct_answer" required placeholder="全部成功或全部失败"></label>
+              <label>解释<input name="explanation" placeholder="为什么错，下次怎么判断"></label>
+              <button class="primary" type="submit">加入错题本</button>
+            </form>
+            <div class="study-columns">
+              <div><h3>薄弱知识点排名</h3><div class="study-list" id="weak-list"></div></div>
+              <div><h3>错题本</h3><div class="study-list" id="mistake-list"></div></div>
+            </div>
           </div>
         </div>
       </section>

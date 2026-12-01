@@ -1,6 +1,8 @@
 const knowledgeState = {
   notes: [],
   cards: [],
+  mistakes: [],
+  weakPoints: [],
 };
 
 function createKnowledgeItem(title, meta) {
@@ -21,8 +23,78 @@ async function refreshKnowledge() {
   const data = await api("/api/knowledge/overview");
   knowledgeState.notes = data.notes || [];
   knowledgeState.cards = data.cards || [];
+  knowledgeState.mistakes = data.mistakes || [];
+  knowledgeState.weakPoints = data.weak_points || [];
   renderNotes();
   renderReviewCards();
+  renderWeakPoints();
+  renderMistakes();
+}
+
+function renderWeakPoints() {
+  const list = $("#weak-list");
+  list.replaceChildren();
+  if (!knowledgeState.weakPoints.length) {
+    list.innerHTML = '<div class="empty">暂无薄弱点。答错复习卡或录入错题后会形成排名。</div>';
+    return;
+  }
+  knowledgeState.weakPoints.forEach((point, index) => {
+    const item = createKnowledgeItem(
+      point.topic,
+      `${point.course} · 薄弱分 ${point.score}`,
+    );
+    item.classList.add("weak-item");
+    const rank = document.createElement("div");
+    rank.className = "weak-rank";
+    rank.textContent = String(index + 1).padStart(2, "0");
+    const detail = document.createElement("p");
+    detail.textContent =
+      `错题 ${point.mistake_count} 条 · 复习卡答错 ${point.wrong_card_count} 次`;
+    item.prepend(rank);
+    item.appendChild(detail);
+    list.appendChild(item);
+  });
+}
+
+function renderMistakes() {
+  const list = $("#mistake-list");
+  list.replaceChildren();
+  if (!knowledgeState.mistakes.length) {
+    list.innerHTML = '<div class="empty">还没有错题。记录后会持续参与薄弱点排名。</div>';
+    return;
+  }
+  knowledgeState.mistakes.forEach((mistake) => {
+    const item = createKnowledgeItem(
+      mistake.topic,
+      `${mistake.course || "未分类"} · ${mistake.status === "mastered" ? "已掌握" : "待复习"}`,
+    );
+    const question = document.createElement("p");
+    question.textContent = `题目：${mistake.question}`;
+    const answers = document.createElement("p");
+    answers.textContent =
+      `我的答案：${mistake.my_answer || "未填写"} · 正确答案：${mistake.correct_answer}`;
+    item.append(question, answers);
+    if (mistake.explanation) {
+      const explanation = document.createElement("p");
+      explanation.textContent = `解析：${mistake.explanation}`;
+      item.appendChild(explanation);
+    }
+    const actions = document.createElement("div");
+    actions.className = "study-actions";
+    const review = document.createElement("button");
+    review.textContent = mistake.status === "mastered" ? "重新打开" : "标记已掌握";
+    review.onclick = async () => {
+      await api(`/api/knowledge/mistakes/${mistake.mistake_id}/review`, {
+        method: "POST",
+        body: JSON.stringify({mastered: mistake.status !== "mastered"}),
+      });
+      await refreshKnowledge();
+      showToast(mistake.status === "mastered" ? "已重新加入错题本" : "已标记掌握");
+    };
+    actions.appendChild(review);
+    item.appendChild(actions);
+    list.appendChild(item);
+  });
 }
 
 function renderNotes() {
@@ -102,6 +174,21 @@ function setupKnowledgeForms() {
       event.target.reset();
       await refreshKnowledge();
       showToast("摘要和复习卡已生成");
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
+  $("#mistake-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target).entries());
+    try {
+      await api("/api/knowledge/mistakes", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      event.target.reset();
+      await refreshKnowledge();
+      showToast("错题已加入，薄弱点排名已更新");
     } catch (error) {
       showToast(error.message);
     }

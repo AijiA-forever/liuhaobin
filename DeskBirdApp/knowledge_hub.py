@@ -38,6 +38,18 @@ class KnowledgeStore:
                     wrong_count INTEGER NOT NULL DEFAULT 0,
                     FOREIGN KEY(note_id) REFERENCES knowledge_note(note_id)
                 );
+                CREATE TABLE IF NOT EXISTS mistake (
+                    mistake_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    course TEXT NOT NULL DEFAULT '',
+                    topic TEXT NOT NULL,
+                    question TEXT NOT NULL,
+                    my_answer TEXT NOT NULL DEFAULT '',
+                    correct_answer TEXT NOT NULL,
+                    explanation TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'open',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -141,6 +153,123 @@ class KnowledgeStore:
                 "SELECT * FROM review_card WHERE card_id = ?", (int(card_id),)
             ).fetchone()
         return dict(updated)
+
+    def add_mistake(
+        self,
+        question,
+        correct_answer,
+        my_answer="",
+        course="",
+        topic="",
+        explanation="",
+        now=None,
+    ):
+        text = (question or "").strip()
+        answer = (correct_answer or "").strip()
+        point = (topic or "").strip()
+        if not text or not answer:
+            raise DomainError("错题题目和正确答案不能为空")
+        if not point:
+            raise DomainError("错题知识点不能为空")
+        current = now_or_default(now).strftime(DATETIME_FORMAT)
+        with connect_database(self.db_path) as connection:
+            cursor = connection.execute(
+                "INSERT INTO mistake"
+                "(course, topic, question, my_answer, correct_answer, "
+                "explanation, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    (course or "").strip(),
+                    point,
+                    text,
+                    (my_answer or "").strip(),
+                    answer,
+                    (explanation or "").strip(),
+                    current,
+                    current,
+                ),
+            )
+            mistake_id = cursor.lastrowid
+        return self.get_mistake(mistake_id)
+
+    def get_mistake(self, mistake_id):
+        with connect_database(self.db_path) as connection:
+            row = connection.execute(
+                "SELECT * FROM mistake WHERE mistake_id = ?", (int(mistake_id),)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_mistakes(self, status=None):
+        query = "SELECT * FROM mistake"
+        params = ()
+        if status is not None:
+            query += " WHERE status = ?"
+            params = (status,)
+        query += " ORDER BY status, updated_at DESC, mistake_id DESC"
+        with connect_database(self.db_path) as connection:
+            rows = connection.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+    def review_mistake(self, mistake_id, mastered=True, now=None):
+        status = "mastered" if mastered else "open"
+        with connect_database(self.db_path) as connection:
+            cursor = connection.execute(
+                "UPDATE mistake SET status = ?, updated_at = ? "
+                "WHERE mistake_id = ?",
+                (
+                    status,
+                    now_or_default(now).strftime(DATETIME_FORMAT),
+                    int(mistake_id),
+                ),
+            )
+        return self.get_mistake(mistake_id) if cursor.rowcount else None
+
+    def weak_points(self, limit=5):
+        scores = {}
+        with connect_database(self.db_path) as connection:
+            mistakes = connection.execute(
+                "SELECT course, topic, COUNT(*) AS count FROM mistake "
+                "WHERE status = 'open' GROUP BY course, topic"
+            ).fetchall()
+            wrong_cards = connection.execute(
+                "SELECT kn.course, kn.title AS topic, SUM(rc.wrong_count) AS count "
+                "FROM review_card rc JOIN knowledge_note kn "
+                "ON kn.note_id = rc.note_id "
+                "WHERE rc.wrong_count > 0 GROUP BY kn.course, kn.title"
+            ).fetchall()
+        for row in mistakes:
+            key = (row["course"] or "未分类", row["topic"])
+            item = scores.setdefault(
+                key,
+                {
+                    "course": key[0],
+                    "topic": key[1],
+                    "mistake_count": 0,
+                    "wrong_card_count": 0,
+                    "score": 0,
+                },
+            )
+            item["mistake_count"] += int(row["count"])
+            item["score"] += int(row["count"]) * 2
+        for row in wrong_cards:
+            key = (row["course"] or "未分类", row["topic"])
+            item = scores.setdefault(
+                key,
+                {
+                    "course": key[0],
+                    "topic": key[1],
+                    "mistake_count": 0,
+                    "wrong_card_count": 0,
+                    "score": 0,
+                },
+            )
+            item["wrong_card_count"] += int(row["count"])
+            item["score"] += int(row["count"])
+        ranked = sorted(
+            scores.values(),
+            key=lambda item: (-item["score"], item["course"], item["topic"]),
+        )
+        return ranked[: max(1, int(limit))]
 
 
 def build_review_cards(keywords, sentences):
