@@ -179,9 +179,21 @@ async function updateReminder(id, action) {
 
 async function loadStatus() {
   const data = await api("/api/status");
-  $("#mode").textContent = data.mode === "offline" ? "离线模式" : "大模型模式";
+  $("#mode").textContent =
+    data.mode === "offline" ? "离线模式" : `大模型 · ${data.model || "已连接"}`;
   $("#agent-status").textContent = "核心服务在线";
   state.lastEventId = data.latest_event_id || 0;
+}
+
+async function loadConversation() {
+  const data = await api("/api/conversation");
+  const messages = data.messages || [];
+  if (!messages.length) return;
+  const log = $("#chat-log");
+  log.replaceChildren();
+  messages.forEach((message) => {
+    addMessage(message.role === "assistant" ? "bot" : "user", message.content);
+  });
 }
 
 function speak(text) {
@@ -481,6 +493,7 @@ async function init() {
   updateClock();
   setInterval(updateClock, 30000);
   await loadStatus();
+  await loadConversation();
   await refreshReminders();
   setInterval(pollEvents, 1000);
 }

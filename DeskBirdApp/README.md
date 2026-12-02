@@ -1,4 +1,4 @@
-# 报时鸟 App（第三阶段最小闭环）
+# 报时鸟 App（Alpha 版）
 
 本目录在上一版 `AgentProject` 基础上实现第三阶段第一块功能：
 
@@ -19,6 +19,9 @@
 - `reminder_planner.py`：识别常见提醒说法，其余请求交回上一版规划器；
 - `notice_parser.py`：把一段群通知拆成多条待确认提醒；
 - `conflict.py`：检查课程与已有提醒冲突，并建议可用时间；
+- `schedule.py`：课表存储、文本导入、自然语言查询和冲突检测数据源；
+- `input_normalizer.py`：归一化全角数字、括号和中文序号；
+- `llm_features.py`：可选的模型辅助提醒解析、笔记分析和论文提纲；
 - `time_hub.py`：学习任务、每日计划、考试冲刺和专注训练；
 - `knowledge_hub.py`：课程笔记、摘要、复习卡、错题本和薄弱知识点；
 - `reading_hub.py`：论文题录、阅读状态和结构化阅读提纲；
@@ -57,13 +60,66 @@ python DeskBirdApp/app.py --watch 5
 - 浏览器语音识别，失败时保留文字输入；
 - 提醒中心按待处理、逾期、全部和已完成筛选；
 - 粘贴一段群通知，自动识别多件事并批量加入；
+- 在时间页导入自己的 TXT/CSV 课表，课表查询和冲突检测使用同一份数据；
 - 新增提醒时检测课程/提醒冲突并给出顺延时间；
 - 时间域：提醒协同、今日分段计划、学习任务、考试冲刺和专注训练；
 - 知识域：课程笔记摘要、间隔复习卡、错题本和薄弱知识点；
 - 阅读域：论文队列、结构化提纲和阅读状态；
 - “触发主动提醒演示”按钮。
 
+聊天记录会保存到 `data/memory.json`，刷新页面后会恢复最近 20 轮对话。
+
 停止服务时双击 `停止报时鸟.bat`。
+
+## 导入课表
+
+打开“时间”页面，在“我的课表”中粘贴文本或选择 TXT/CSV 文件。每行支持两种格式：
+
+```text
+周一 08:30-10:00 软件工程 @博学楼302
+周一,08:30,10:00,软件工程,博学楼302
+```
+
+保存后：
+
+- “明天有什么课”等自然语言查询会读取新课程；
+- 新建提醒时的课程冲突检测会使用新课程；
+- 点击“恢复示例课表”可以恢复默认演示数据。
+
+课表保存在 `data/schedule.json`，不会提交 Git。
+
+## 配置大模型
+
+系统支持任何兼容 OpenAI Chat Completions 与 function calling 的接口。
+
+1. 复制配置模板：
+
+```powershell
+Copy-Item .env.example .env
+```
+
+2. 编辑 `.env`：
+
+```text
+DESKBIRD_LLM_API_KEY=你的Key
+DESKBIRD_LLM_BASE_URL=https://api.openai.com/v1
+DESKBIRD_LLM_MODEL=gpt-4o-mini
+```
+
+3. 重启 `启动报时鸟.bat`。
+
+配置成功后，页面左上角显示“大模型 · 模型名”；没有 API Key 或调用失败时继续使用离线规则。
+
+国内 OpenAI 兼容服务可以按控制台提供的信息填写。免费额度、免费模型和地区政策会调整，以下只作为配置格式参考：
+
+| 平台 | Base URL 示例 | 模型示例 | 说明 |
+| --- | --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` | 通常为低价付费，需确认账户额度 |
+| 阿里云百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` | 新用户常有免费额度，以控制台为准 |
+| 智谱开放平台 | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` | 部分轻量模型曾有免费方案，以控制台为准 |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-7B-Instruct` | 部分开源模型提供免费额度，以控制台为准 |
+
+API Key 只写入本机 `.env`，不要提交 GitHub。模型返回的内容会经过本地格式校验；模型不可用时自动回退到本地规则。
 
 ## 测试
 
@@ -83,7 +139,7 @@ python -m unittest discover -s DeskBirdApp/tests -t DeskBirdApp -v
 - 后台工具仍可在对话中调用；
 - 对话中的工具调用仍可用，但不提供无交互的工具列表页；
 - 到期事件可触发弹窗与语音；
-- 58 个自动化测试通过。
+- 71 个自动化测试通过。
 
 尚未实现：
 

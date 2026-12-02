@@ -44,6 +44,24 @@ class LearningDomainsTest(unittest.TestCase):
         cards = self.knowledge_store.due_cards("2026-11-30")
         self.assertGreaterEqual(len(cards), 1)
 
+    def test_note_accepts_validated_model_analysis(self):
+        note = self.knowledge_store.add_note(
+            "数据库事务",
+            "事务具有原子性。",
+            course="数据库",
+            now=self.now,
+            analysis={
+                "summary": "模型摘要",
+                "keywords": ["原子性", "事务"],
+                "cards": [
+                    {"question": "事务的原子性是什么？", "answer": "全部成功或失败"}
+                ],
+            },
+        )
+        self.assertEqual("模型摘要", note["summary"])
+        cards = self.knowledge_store.due_cards("2026-11-30")
+        self.assertEqual("事务的原子性是什么？", cards[0]["question"])
+
     def test_answer_card_schedules_next_review(self):
         self.knowledge_store.add_note(
             "测试",
@@ -76,6 +94,15 @@ class LearningDomainsTest(unittest.TestCase):
         self.assertIn("研究问题", paper["outline"])
         self.assertIn("方法", paper["outline"])
         self.assertIn("结果", paper["outline"])
+
+    def test_paper_accepts_validated_model_outline(self):
+        paper = self.reading_store.add_paper(
+            "模型论文",
+            "摘要内容。",
+            outline=["研究问题：问题", "方法：方法"],
+            now=self.now,
+        )
+        self.assertEqual("研究问题：问题\n方法：方法", paper["outline"])
 
     def test_rejects_empty_task(self):
         with self.assertRaises(DomainError):

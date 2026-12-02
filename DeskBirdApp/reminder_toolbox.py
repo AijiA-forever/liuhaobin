@@ -1,5 +1,7 @@
 """在上一版工具注册表上增加提醒工具。"""
 
+import os
+
 from bootstrap import ensure_agent_project_on_path
 
 ensure_agent_project_on_path()
@@ -32,9 +34,15 @@ EXTRA_TOOLS = [
 class ReminderToolBox:
     """原有九个工具加课表查询共十个; 提醒是核心服务, 不膨胀工具数。"""
 
-    def __init__(self, scheduler, base=None):
+    def __init__(self, scheduler, base=None, schedule_store=None):
         self.scheduler = scheduler
-        self.base = base or LocalToolBox()
+        self.base = base or LocalToolBox(
+            todo_file=os.path.join(
+                os.path.dirname(os.path.abspath(scheduler.db_path)),
+                "todos.json",
+            )
+        )
+        self.schedule_store = schedule_store
 
     def schemas(self):
         return self.base.schemas() + EXTRA_TOOLS
@@ -82,7 +90,10 @@ class ReminderToolBox:
                     reminder_id, reminder["remind_at"]
                 )
             if name == "schedule_query":
-                return query_schedule(arguments.get("day", "today"))
+                return query_schedule(
+                    arguments.get("day", "today"),
+                    schedule_store=self.schedule_store,
+                )
         except (KeyError, TypeError, ValueError) as error:
             raise ToolError("提醒参数不正确: {}".format(error))
         return self.base.call(name, arguments)

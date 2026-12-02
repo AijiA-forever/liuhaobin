@@ -105,6 +105,21 @@
           </div>
           <div class="schedule-grid" id="schedule-grid"></div>
 
+          <div class="domain-section" id="schedule-section">
+            <div class="section-head compact">
+              <div><span class="label">我的课表</span><h2>导入自己的课程安排</h2></div>
+            </div>
+            <form class="study-form schedule-form" id="schedule-form">
+              <label class="full">课表内容
+                <textarea id="schedule-text" rows="7" placeholder="每行一门课，例如：&#10;周一 08:30-10:00 软件工程 @博学楼302&#10;周三 14:00-15:30 数据库原理 @实验楼401"></textarea>
+              </label>
+              <label>导入文本或 CSV 文件<input id="schedule-file" type="file" accept=".txt,.csv,text/plain,text/csv"></label>
+              <button class="primary" type="submit">保存课表</button>
+              <button class="ghost" id="reset-schedule" type="button">恢复示例课表</button>
+            </form>
+            <div class="study-list" id="schedule-preview"></div>
+          </div>
+
           <div class="domain-section">
             <div class="section-head compact">
               <div><span class="label">学习任务</span><h2>自动生成今日计划</h2></div>

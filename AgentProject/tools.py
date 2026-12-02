@@ -61,7 +61,36 @@ def calculate(expression):
     用 ``ast`` 解析后只允许数字和四则运算符, 不调用 ``eval``,
     所以 ``__import__("os").system(...)`` 这种输入进不来。
     """
-    text = (expression or "").strip()
+    text = (
+        (expression or "")
+        .translate(
+            str.maketrans(
+                {
+                    "０": "0",
+                    "１": "1",
+                    "２": "2",
+                    "３": "3",
+                    "４": "4",
+                    "５": "5",
+                    "６": "6",
+                    "７": "7",
+                    "８": "8",
+                    "９": "9",
+                    "（": "(",
+                    "）": ")",
+                    "＋": "+",
+                    "－": "-",
+                    "×": "*",
+                    "÷": "/",
+                    "＊": "*",
+                    "／": "/",
+                    "％": "%",
+                    "．": ".",
+                }
+            )
+        )
+        .strip()
+    )
     if not text:
         raise ToolError("表达式不能为空")
     if len(text) > MAX_EXPRESSION_LENGTH:
@@ -97,37 +126,39 @@ def _eval_node(node):
 
 # ---------------------------------------------------------------- 待办清单
 
-def _load_todos():
-    if not os.path.exists(TODO_FILE):
+def _load_todos(path=None):
+    todo_file = path or TODO_FILE
+    if not os.path.exists(todo_file):
         return []
     try:
-        with open(TODO_FILE, "r", encoding="utf-8") as handle:
+        with open(todo_file, "r", encoding="utf-8") as handle:
             data = json.load(handle)
         return data if isinstance(data, list) else []
     except (OSError, ValueError):
         return []
 
 
-def _save_todos(items):
-    os.makedirs(os.path.dirname(TODO_FILE), exist_ok=True)
-    with open(TODO_FILE, "w", encoding="utf-8") as handle:
+def _save_todos(items, path=None):
+    todo_file = path or TODO_FILE
+    os.makedirs(os.path.dirname(todo_file), exist_ok=True)
+    with open(todo_file, "w", encoding="utf-8") as handle:
         json.dump(items, handle, ensure_ascii=False, indent=2)
 
 
-def todo_add(text):
+def todo_add(text, path=None):
     """把一件事加进待办清单。"""
     content = (text or "").strip()
     if not content:
         raise ToolError("待办内容不能为空")
-    items = _load_todos()
+    items = _load_todos(path)
     items.append({"text": content, "done": False})
-    _save_todos(items)
+    _save_todos(items, path)
     return "已记下第 {} 条待办: {}".format(len(items), content)
 
 
-def todo_list():
+def todo_list(path=None):
     """列出待办清单。"""
-    items = _load_todos()
+    items = _load_todos(path)
     if not items:
         return "待办清单是空的。"
     lines = ["待办清单:"]
@@ -137,9 +168,9 @@ def todo_list():
     return "\n".join(lines)
 
 
-def todo_done(index):
+def todo_done(index, path=None):
     """把第 index 条待办标记为完成(序号从 1 开始)。"""
-    items = _load_todos()
+    items = _load_todos(path)
     try:
         position = int(index)
     except (TypeError, ValueError):
@@ -147,7 +178,7 @@ def todo_done(index):
     if not 1 <= position <= len(items):
         raise ToolError("没有第 {} 条待办".format(position))
     items[position - 1]["done"] = True
-    _save_todos(items)
+    _save_todos(items, path)
     return "已完成第 {} 条: {}".format(position, items[position - 1].get("text", ""))
 
 
@@ -384,6 +415,9 @@ def mcp_tool_schemas():
 class LocalToolBox:
     """直接在本进程里调用工具。"""
 
+    def __init__(self, todo_file=None):
+        self.todo_file = todo_file
+
     def schemas(self):
         return tool_schemas()
 
@@ -392,7 +426,10 @@ class LocalToolBox:
         if tool is None:
             raise ToolError("未知工具: {}".format(name))
         try:
-            return tool["handler"](**(arguments or {}))
+            values = dict(arguments or {})
+            if name in ("todo_add", "todo_list", "todo_done"):
+                values["path"] = self.todo_file
+            return tool["handler"](**values)
         except ToolError:
             raise
         except TypeError as exc:

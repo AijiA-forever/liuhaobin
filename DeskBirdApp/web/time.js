@@ -1,6 +1,8 @@
 const timeState = {
   tasks: [],
   exams: [],
+  schedule: [],
+  scheduleDirty: false,
   focus: {
     active: null,
     sessions: [],
@@ -42,11 +44,49 @@ async function refreshTime() {
   timeState.exams = data.exams || [];
   timeState.focus = data.focus || timeState.focus;
   timeState.focusFetchedAt = Date.now();
+  timeState.schedule = data.schedule || [];
+  if (!timeState.scheduleDirty) {
+    $("#schedule-text").value = scheduleText(timeState.schedule);
+  }
   renderFocusTaskOptions();
   renderTimeTasks();
+  renderSchedulePreview();
   renderFocus();
   renderExams();
   await refreshReminders();
+}
+
+function scheduleText(courses) {
+  const weekdayOrder = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+  return [...courses]
+    .sort((left, right) =>
+      weekdayOrder.indexOf(left.day) - weekdayOrder.indexOf(right.day) ||
+      left.start.localeCompare(right.start)
+    )
+    .map((course) => {
+      const location = course.location ? ` @${course.location}` : "";
+      return `${course.day} ${course.start}-${course.end} ${course.name}${location}`;
+    })
+    .join("\n");
+}
+
+function renderSchedulePreview() {
+  const list = $("#schedule-preview");
+  list.replaceChildren();
+  if (!timeState.schedule.length) {
+    list.innerHTML = '<div class="empty">还没有课程。粘贴课表后保存。</div>';
+    return;
+  }
+  timeState.schedule.forEach((course) => {
+    const item = createTimeItem(
+      course.name,
+      `${course.day} ${course.start}–${course.end}`,
+    );
+    const detail = document.createElement("p");
+    detail.textContent = course.location || "未填写地点";
+    item.appendChild(detail);
+    list.appendChild(item);
+  });
 }
 
 function renderFocusTaskOptions() {
@@ -279,6 +319,39 @@ function renderExams() {
 function setupTimeForms() {
   $("#task-form").elements.due_at.value = localDateTime(24);
   $("#plan-day").value = todayString();
+  $("#schedule-text").addEventListener("input", () => {
+    timeState.scheduleDirty = true;
+  });
+  $("#schedule-file").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    $("#schedule-text").value = await file.text();
+    timeState.scheduleDirty = true;
+  });
+  $("#schedule-form").onsubmit = async (event) => {
+    event.preventDefault();
+    try {
+      await api("/api/schedule/import", {
+        method: "POST",
+        body: JSON.stringify({text: $("#schedule-text").value}),
+      });
+      timeState.scheduleDirty = false;
+      await refreshTime();
+      showToast("课表已保存，课表查询和冲突检测会使用新数据");
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
+  $("#reset-schedule").onclick = async () => {
+    try {
+      await api("/api/schedule/reset", {method: "POST", body: "{}"});
+      timeState.scheduleDirty = false;
+      await refreshTime();
+      showToast("已恢复示例课表");
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
   $("#focus-form").onsubmit = async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target).entries());

@@ -9,6 +9,9 @@ ensure_agent_project_on_path()
 
 from planner import OfflinePlanner  # noqa: E402
 from tools import ToolError  # noqa: E402
+from input_normalizer import normalize_input  # noqa: E402
+import llm  # noqa: E402
+import llm_features  # noqa: E402
 
 
 TIME_PATTERN = (
@@ -207,14 +210,21 @@ class ReminderParser:
 class ReminderPlanner:
     """优先识别提醒命令, 其余输入交给上一版离线规划器。"""
 
-    def __init__(self, toolbox, clock=None):
+    def __init__(
+        self,
+        toolbox,
+        clock=None,
+        base_planner=None,
+        fallback_planner=None,
+    ):
         self.toolbox = toolbox
         self.clock = clock or datetime.datetime.now
-        self.base = OfflinePlanner(toolbox)
+        self.base = base_planner or OfflinePlanner(toolbox)
+        self.fallback = fallback_planner
         self.parser = ReminderParser()
 
     def respond(self, text, memory):
-        message = (text or "").strip()
+        message = normalize_input((text or "").strip())
 
         if (
             re.search(r"(?:查看|看看|列出).*提醒", message)
@@ -262,11 +272,27 @@ class ReminderPlanner:
             return self._call("reminder_add", arguments, memory)
 
         if re.search(r"提醒|每天|每日|每\s*\d+\s*(?:分钟|分)", message):
+            if llm.is_configured():
+                try:
+                    spec = llm_features.parse_reminder(message, self.clock())
+                    return self._call("reminder_add", spec, memory)
+                except llm.LLMError:
+                    pass
             return {
                 "text": "请带上时间，例如：提醒我 明天 22:00 交软工作业。",
                 "actions": [],
             }
-        return self.base.respond(message, memory)
+        reply = self.base.respond(message, memory)
+        if (
+            self.fallback is not None
+            and str(reply.get("text") or "").startswith("调用大模型失败")
+        ):
+            fallback_reply = self.fallback.respond(message, memory)
+            fallback_reply["text"] = "模型暂不可用，已切换到离线模式。\n" + fallback_reply[
+                "text"
+            ]
+            return fallback_reply
+        return reply
 
     def _call(self, name, arguments, memory):
         try:

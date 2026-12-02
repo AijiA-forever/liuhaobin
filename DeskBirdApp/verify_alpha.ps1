@@ -105,12 +105,21 @@ try {
   $readingData = Invoke-RestMethod `
     "http://127.0.0.1:8766/api/reading/overview" `
     -TimeoutSec 3
+  $scheduleData = Invoke-RestMethod `
+    "http://127.0.0.1:8766/api/schedule" `
+    -TimeoutSec 3
+  $conversationData = Invoke-RestMethod `
+    "http://127.0.0.1:8766/api/conversation" `
+    -TimeoutSec 3
   if (
     $null -eq $timeData.tasks -or
     $null -eq $timeData.focus -or
+    $null -eq $timeData.schedule -or
     $null -eq $knowledgeData.cards -or
     $null -eq $knowledgeData.weak_points -or
-    $null -eq $readingData.papers
+    $null -eq $readingData.papers -or
+    $null -eq $scheduleData.courses -or
+    $null -eq $conversationData.messages
   ) {
     throw "Learning feature domain check failed"
   }

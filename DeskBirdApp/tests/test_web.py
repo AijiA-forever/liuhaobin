@@ -18,7 +18,9 @@ class WebServerTest(unittest.TestCase):
         agent = create_agent(
             db_path=os.path.join(self.tmp, "deskbird.db"),
             memory_path=os.path.join(self.tmp, "memory.json"),
+            schedule_path=os.path.join(self.tmp, "schedule.json"),
             clock=lambda: self.now,
+            offline=True,
         )
         self.state = AppState(agent, clock=lambda: self.now)
         self.server = create_server(self.state, port=0)
@@ -48,6 +50,7 @@ class WebServerTest(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual(10, data["tools"])
         self.assertEqual("0.1.0-alpha.7", data["version"])
+        self.assertIsNone(data["model"])
         self.assertEqual(0, data["latest_event_id"])
 
     def test_index_is_served(self):
@@ -143,7 +146,10 @@ class WebServerTest(unittest.TestCase):
     def test_learning_domain_overviews(self):
         status, time_data = self.request("/api/time/overview")
         self.assertEqual(200, status)
-        self.assertEqual({"reminders", "tasks", "exams", "focus"}, set(time_data))
+        self.assertEqual(
+            {"reminders", "tasks", "exams", "focus", "schedule"},
+            set(time_data),
+        )
         self.assertEqual([], time_data["tasks"])
         _, knowledge_data = self.request("/api/knowledge/overview")
         self.assertEqual(
@@ -227,6 +233,36 @@ class WebServerTest(unittest.TestCase):
         )
         self.assertEqual(201, status)
         self.assertIn("方法：", data["paper"]["outline"])
+
+    def test_conversation_history_persists(self):
+        self.request("/api/chat", "POST", {"message": "我叫刘浩彬"})
+        _, data = self.request("/api/conversation")
+        self.assertEqual("user", data["messages"][0]["role"])
+        self.assertIn("刘浩彬", data["messages"][0]["content"])
+        self.assertEqual("assistant", data["messages"][1]["role"])
+
+    def test_schedule_import_updates_query_and_conflict_check(self):
+        status, data = self.request(
+            "/api/schedule/import",
+            "POST",
+            {"text": "周一 09:00-10:30 数据结构 @实验楼 101"},
+        )
+        self.assertEqual(201, status)
+        self.assertEqual(1, data["count"])
+        _, overview = self.request("/api/time/overview")
+        self.assertEqual("数据结构", overview["schedule"][0]["name"])
+        _, reply = self.request(
+            "/api/chat",
+            "POST",
+            {"message": "周一有什么课"},
+        )
+        self.assertIn("数据结构", reply["reply"])
+        _, conflict = self.request(
+            "/api/conflicts",
+            "POST",
+            {"remind_at": "2026-11-23 09:30"},
+        )
+        self.assertEqual("course", conflict["conflicts"][0]["type"])
 
     def test_focus_session_endpoints(self):
         status, created = self.request(

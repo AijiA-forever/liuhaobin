@@ -2,10 +2,10 @@
 
 用环境变量配置, 不把密钥写进代码:
 
-* ``AGENT_API_KEY`` 或 ``OPENAI_API_KEY`` —— 密钥(必需)
-* ``AGENT_BASE_URL`` —— 默认 ``https://api.openai.com/v1``;
+* ``DESKBIRD_LLM_API_KEY``、``AGENT_API_KEY`` 或 ``OPENAI_API_KEY`` —— 密钥(必需)
+* ``DESKBIRD_LLM_BASE_URL`` 或 ``AGENT_BASE_URL`` —— 默认 ``https://api.openai.com/v1``;
   用阿里云百炼可以设成 ``https://dashscope.aliyuncs.com/compatible-mode/v1``
-* ``AGENT_MODEL`` —— 默认 ``gpt-4o-mini``
+* ``DESKBIRD_LLM_MODEL`` 或 ``AGENT_MODEL`` —— 默认 ``gpt-4o-mini``
 
 只要服务端兼容 OpenAI 的 ``/chat/completions`` 和 function calling 就能用。
 """
@@ -22,9 +22,22 @@ class LLMError(Exception):
 
 def settings():
     """返回 (api_key, base_url, model)。"""
-    key = os.environ.get("AGENT_API_KEY") or os.environ.get("OPENAI_API_KEY") or ""
-    base = (os.environ.get("AGENT_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
-    model = os.environ.get("AGENT_MODEL") or "gpt-4o-mini"
+    key = (
+        os.environ.get("DESKBIRD_LLM_API_KEY")
+        or os.environ.get("AGENT_API_KEY")
+        or os.environ.get("OPENAI_API_KEY")
+        or ""
+    )
+    base = (
+        os.environ.get("DESKBIRD_LLM_BASE_URL")
+        or os.environ.get("AGENT_BASE_URL")
+        or "https://api.openai.com/v1"
+    ).rstrip("/")
+    model = (
+        os.environ.get("DESKBIRD_LLM_MODEL")
+        or os.environ.get("AGENT_MODEL")
+        or "gpt-4o-mini"
+    )
     return key, base, model
 
 

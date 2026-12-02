@@ -17,6 +17,8 @@ from notice_parser import NoticeParser
 from reading_hub import ReadingStore
 from study_common import DomainError
 from time_hub import TimeStore
+import llm
+import llm_features
 
 
 WEB_ROOT = os.path.join(APP_ROOT, "web")
@@ -28,8 +30,9 @@ class AppState:
     def __init__(self, agent, clock=None):
         self.agent = agent
         self.scheduler = agent.scheduler
+        self.schedule_store = agent.schedule_store
         self.notice_parser = NoticeParser()
-        self.conflicts = ConflictChecker(self.scheduler)
+        self.conflicts = ConflictChecker(self.scheduler, self.schedule_store)
         learning_db = os.path.join(
             os.path.dirname(self.scheduler.db_path), "study_hub.db"
         )
@@ -67,8 +70,10 @@ class AppState:
     def status(self):
         with self._state_lock:
             latest_event_id = self._next_event_id - 1
+        model = llm.settings()[2] if self.agent.mode == "llm" else None
         return {
             "mode": self.agent.mode,
+            "model": model,
             "version": APP_VERSION,
             "server_time": self.clock().strftime("%Y-%m-%d %H:%M:%S"),
             "pending_reminders": len(self.scheduler.list("pending")),
@@ -84,6 +89,30 @@ class AppState:
             "once",
             0,
         )
+
+    def analyze_note(self, title, content):
+        if (
+            self.agent.mode != "llm"
+            or not str(title or "").strip()
+            or not str(content or "").strip()
+        ):
+            return None
+        try:
+            return llm_features.analyze_note(title, content)
+        except llm.LLMError:
+            return None
+
+    def analyze_paper(self, title, abstract, notes):
+        if (
+            self.agent.mode != "llm"
+            or not str(title or "").strip()
+            or not str(abstract or "").strip()
+        ):
+            return None
+        try:
+            return llm_features.analyze_paper(title, abstract, notes)
+        except llm.LLMError:
+            return None
 
 
 def create_server(state, host="127.0.0.1", port=0):
@@ -113,6 +142,17 @@ def create_server(state, host="127.0.0.1", port=0):
             if path == "/api/memory":
                 self._json({"facts": self.app_state.agent.memory.recall()})
                 return
+            if path == "/api/conversation":
+                self._json({"messages": self.app_state.agent.history()})
+                return
+            if path == "/api/conversation":
+                self._json(
+                    {"messages": self.app_state.agent.history()}
+                )
+                return
+            if path == "/api/schedule":
+                self._json(self._schedule_payload())
+                return
             if path == "/api/time/overview":
                 self._json(
                     {
@@ -122,6 +162,7 @@ def create_server(state, host="127.0.0.1", port=0):
                         "focus": self.app_state.time_store.focus_overview(
                             self.app_state.clock()
                         ),
+                        "schedule": self.app_state.schedule_store.list_courses(),
                     }
                 )
                 return
@@ -249,6 +290,21 @@ def create_server(state, host="127.0.0.1", port=0):
                     )
                     self._json({"blocks": blocks})
                     return
+                if path == "/api/schedule/import":
+                    courses = self.app_state.schedule_store.import_text(
+                        body.get("text")
+                    )
+                    self._json(
+                        {"courses": courses, "count": len(courses)},
+                        status=201,
+                    )
+                    return
+                if path == "/api/schedule/reset":
+                    courses = self.app_state.schedule_store.reset()
+                    self._json(
+                        {"courses": courses, "count": len(courses)}
+                    )
+                    return
                 if path == "/api/time/focus/start":
                     focus = self.app_state.time_store.start_focus(
                         body.get("title", ""),
@@ -259,10 +315,15 @@ def create_server(state, host="127.0.0.1", port=0):
                     self._json({"focus": focus}, status=201)
                     return
                 if path == "/api/knowledge/notes":
+                    analysis = self.app_state.analyze_note(
+                        body.get("title"),
+                        body.get("content"),
+                    )
                     note = self.app_state.knowledge_store.add_note(
                         body.get("title"),
                         body.get("content"),
                         body.get("course", ""),
+                        analysis=analysis,
                     )
                     self._json({"note": note}, status=201)
                     return
@@ -289,6 +350,11 @@ def create_server(state, host="127.0.0.1", port=0):
                     self._json({"exam": exam}, status=201)
                     return
                 if path == "/api/reading/papers":
+                    outline = self.app_state.analyze_paper(
+                        body.get("title"),
+                        body.get("abstract"),
+                        body.get("notes", ""),
+                    )
                     paper = self.app_state.reading_store.add_paper(
                         body.get("title"),
                         body.get("abstract"),
@@ -296,6 +362,7 @@ def create_server(state, host="127.0.0.1", port=0):
                         body.get("venue", ""),
                         body.get("year", ""),
                         body.get("notes", ""),
+                        outline=outline,
                     )
                     self._json({"paper": paper}, status=201)
                     return
@@ -410,6 +477,12 @@ def create_server(state, host="127.0.0.1", port=0):
             length = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(length)
             return json.loads(raw.decode("utf-8") or "{}")
+
+        def _schedule_payload(self):
+            return {
+                "courses": self.app_state.schedule_store.list_courses(),
+                "text": self.app_state.schedule_store.export_text(),
+            }
 
         def _file(self, name, content_type):
             path = os.path.join(self.web_root, name)

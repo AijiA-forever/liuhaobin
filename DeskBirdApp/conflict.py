@@ -10,8 +10,9 @@ DATE_FORMAT = "%Y-%m-%d %H:%M"
 
 
 class ConflictChecker:
-    def __init__(self, scheduler):
+    def __init__(self, scheduler, schedule_store=None):
         self.scheduler = scheduler
+        self.schedule_store = schedule_store
 
     def check(self, remind_at, extra_reminders=None):
         when = datetime.datetime.strptime(str(remind_at), DATE_FORMAT)
@@ -49,7 +50,12 @@ class ConflictChecker:
 
         day_name = WEEKDAY_NAMES[when.weekday()]
         clock = when.strftime("%H:%M")
-        for start, end, name, location in SAMPLE_SCHEDULE.get(day_name, []):
+        courses = (
+            self.schedule_store.courses_for_day(day_name)
+            if self.schedule_store is not None
+            else SAMPLE_SCHEDULE.get(day_name, [])
+        )
+        for start, end, name, location in courses:
             if start <= clock < end:
                 conflicts.append(
                     {

@@ -53,12 +53,32 @@ class KnowledgeStore:
                 """
             )
 
-    def add_note(self, title, content, course="", now=None):
+    def add_note(self, title, content, course="", now=None, analysis=None):
         name = (title or "").strip()
         text = (content or "").strip()
         if not name or not text:
             raise DomainError("笔记标题和内容不能为空")
         summary, keywords, sentences = analyze_text(text)
+        cards = None
+        if isinstance(analysis, dict):
+            summary = str(analysis.get("summary") or summary).strip()
+            keywords = [
+                str(item).strip()
+                for item in analysis.get("keywords", [])
+                if str(item).strip()
+            ] or keywords
+            cards = [
+                (
+                    str(item.get("question") or "").strip(),
+                    str(item.get("answer") or "").strip(),
+                )
+                for item in analysis.get("cards", [])
+                if isinstance(item, dict)
+                and str(item.get("question") or "").strip()
+                and str(item.get("answer") or "").strip()
+            ]
+        if not cards:
+            cards = build_review_cards(keywords, sentences)
         with connect_database(self.db_path) as connection:
             cursor = connection.execute(
                 "INSERT INTO knowledge_note"
@@ -75,7 +95,7 @@ class KnowledgeStore:
             )
             note_id = cursor.lastrowid
             due_day = now_or_default(now).strftime(DATE_FORMAT)
-            for question, answer in build_review_cards(keywords, sentences):
+            for question, answer in cards:
                 connection.execute(
                     "INSERT INTO review_card"
                     "(note_id, question, answer, next_review_at) VALUES (?, ?, ?, ?)",

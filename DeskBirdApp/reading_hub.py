@@ -38,13 +38,18 @@ class ReadingStore:
         venue="",
         year="",
         notes="",
+        outline=None,
         now=None,
     ):
         name = (title or "").strip()
         abstract_text = (abstract or "").strip()
         if not name or not abstract_text:
             raise DomainError("论文标题和摘要不能为空")
-        outline = build_paper_outline(abstract_text, notes)
+        outline_items = (
+            [str(item).strip() for item in outline if str(item).strip()]
+            if isinstance(outline, list)
+            else []
+        ) or build_paper_outline(abstract_text, notes)
         with connect_database(self.db_path) as connection:
             cursor = connection.execute(
                 "INSERT INTO paper"
@@ -57,7 +62,7 @@ class ReadingStore:
                     str(year or "").strip(),
                     abstract_text,
                     (notes or "").strip(),
-                    "\n".join(outline),
+                    "\n".join(outline_items),
                     now_or_default(now).strftime(DATETIME_FORMAT),
                 ),
             )
