@@ -1,0 +1,30 @@
+Alpha Sprint 自动化验收记录
+==============================
+
+环境
+----
+机器：Windows（本机）
+Python：3.13.14
+工作目录：DeskBirdApp/
+被测版本：0.1.0-alpha.7
+测试入口：tests/ 目录（9 个测试文件：conflict / integration / learning_domains /
+          llm_features / notice_parser / reminder_parser / schedule / scheduler / web）
+
+命令
+----
+python -m unittest discover -s tests -t .
+
+执行结果
+--------
+第 1 次  2026-12-02 10:32:51   Ran 71 tests in 14.655s   OK
+第 2 次  2026-12-02 11:11:59   Ran 71 tests in 13.127s   OK
+第 3 次  2026-12-02 11:13:52   Ran 71 tests in 13.317s   OK
+
+结论
+----
+71 项测试连续 3 次全部通过，无失败、无跳过。
+
+备注
+----
+运行时输出大量 "ResourceWarning: unclosed database" 警告，属测试中 sqlite 连接未显式关闭，
+不影响用例结果，但建议在 tearDown 中 close，否则日志噪音会掩盖真正的告警。
