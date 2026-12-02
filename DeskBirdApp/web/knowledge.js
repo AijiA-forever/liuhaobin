@@ -111,6 +111,18 @@ function renderNotes() {
     const keywords = document.createElement("p");
     keywords.textContent = `关键词：${note.keywords}`;
     item.append(summary, keywords);
+    if (note.focus_points) {
+      const focus = document.createElement("p");
+      focus.innerHTML = '<span class="priority-tag high">重点</span>';
+      focus.append(document.createTextNode(note.focus_points));
+      item.appendChild(focus);
+    }
+    if (note.optional_points) {
+      const optional = document.createElement("p");
+      optional.innerHTML = '<span class="priority-tag low">了解</span>';
+      optional.append(document.createTextNode(note.optional_points));
+      item.appendChild(optional);
+    }
     list.appendChild(item);
   });
 }
@@ -133,6 +145,13 @@ function renderReviewCards() {
   }
   knowledgeState.cards.forEach((card) => {
     const item = createKnowledgeItem(card.note_title, card.course || "复习");
+    const priority = document.createElement("p");
+    const level = card.importance || "medium";
+    const label = {high: "重点", medium: "一般", low: "了解"}[level] || "一般";
+    priority.innerHTML = `<span class="priority-tag ${level}">${label}</span>`;
+    if (card.importance_reason) {
+      priority.append(document.createTextNode(card.importance_reason));
+    }
     const question = document.createElement("p");
     question.textContent = card.question;
     const answer = document.createElement("p");
@@ -157,12 +176,41 @@ function renderReviewCards() {
       forgotten.classList.remove("hidden");
     };
     actions.append(reveal, remembered, forgotten);
-    item.append(question, answer, actions);
+    item.append(priority, question, answer, actions);
     list.appendChild(item);
   });
 }
 
 function setupKnowledgeForms() {
+  $("#note-import-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const file = form.elements.file.files[0];
+    if (!file) return;
+    const button = form.querySelector('button[type="submit"]');
+    try {
+      const result = await runBusy(button, "正在提取并分析…", async () =>
+        api("/api/knowledge/import-document", {
+          method: "POST",
+          body: JSON.stringify({
+            filename: file.name,
+            title: form.elements.title.value,
+            course: form.elements.course.value,
+            data_base64: await fileToBase64(file),
+          }),
+        }),
+      );
+      form.reset();
+      await refreshKnowledge();
+      showToast(
+        result.ai_used
+          ? `已生成 ${result.note.focus_points ? "分层" : ""}复习卡`
+          : "已用本地规则生成复习卡，配置模型后可获得重点层级",
+      );
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
   $("#note-form").onsubmit = async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target).entries());
@@ -174,6 +222,30 @@ function setupKnowledgeForms() {
       event.target.reset();
       await refreshKnowledge();
       showToast("摘要和复习卡已生成");
+    } catch (error) {
+      showToast(error.message);
+    }
+  };
+  $("#mistake-import-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const file = form.elements.file.files[0];
+    if (!file) return;
+    const button = form.querySelector('button[type="submit"]');
+    try {
+      const result = await runBusy(button, "正在识别错题…", async () =>
+        api("/api/knowledge/import-mistakes", {
+          method: "POST",
+          body: JSON.stringify({
+            filename: file.name,
+            course: form.elements.course.value,
+            data_base64: await fileToBase64(file),
+          }),
+        }),
+      );
+      form.reset();
+      await refreshKnowledge();
+      showToast(`已提取 ${result.count} 道错题并更新薄弱点`);
     } catch (error) {
       showToast(error.message);
     }

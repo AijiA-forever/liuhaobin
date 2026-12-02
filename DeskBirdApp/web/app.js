@@ -30,6 +30,27 @@ function showToast(message) {
   showToast.timer = setTimeout(() => toast.classList.add("hidden"), 2200);
 }
 
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
+    reader.onerror = () => reject(new Error("读取文件失败"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function runBusy(button, label, task) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  try {
+    return await task();
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+
 function addMessage(role, text, actions = []) {
   const log = $("#chat-log");
   const article = document.createElement("article");

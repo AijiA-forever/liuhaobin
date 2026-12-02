@@ -44,6 +44,18 @@ def connect_database(db_path):
     return connection
 
 
+def ensure_columns(connection, table, definitions):
+    """为已有 SQLite 数据库补充新增列，保留用户现有数据。"""
+    existing = {
+        row["name"] for row in connection.execute("PRAGMA table_info({})".format(table))
+    }
+    for name, definition in definitions:
+        if name not in existing:
+            connection.execute(
+                "ALTER TABLE {} ADD COLUMN {} {}".format(table, name, definition)
+            )
+
+
 def now_or_default(value):
     return value or datetime.datetime.now()
 

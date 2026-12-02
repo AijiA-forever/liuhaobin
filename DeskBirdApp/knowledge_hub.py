@@ -8,6 +8,7 @@ from study_common import (
     DomainError,
     analyze_text,
     connect_database,
+    ensure_columns,
     now_or_default,
 )
 
@@ -25,6 +26,8 @@ class KnowledgeStore:
                     content TEXT NOT NULL,
                     summary TEXT NOT NULL,
                     keywords TEXT NOT NULL,
+                    focus_points TEXT NOT NULL DEFAULT '',
+                    optional_points TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS review_card (
@@ -32,6 +35,8 @@ class KnowledgeStore:
                     note_id INTEGER NOT NULL,
                     question TEXT NOT NULL,
                     answer TEXT NOT NULL,
+                    importance TEXT NOT NULL DEFAULT 'medium',
+                    importance_reason TEXT NOT NULL DEFAULT '',
                     interval_days INTEGER NOT NULL DEFAULT 1,
                     next_review_at TEXT NOT NULL,
                     correct_count INTEGER NOT NULL DEFAULT 0,
@@ -52,6 +57,22 @@ class KnowledgeStore:
                 );
                 """
             )
+            ensure_columns(
+                connection,
+                "knowledge_note",
+                (
+                    ("focus_points", "TEXT NOT NULL DEFAULT ''"),
+                    ("optional_points", "TEXT NOT NULL DEFAULT ''"),
+                ),
+            )
+            ensure_columns(
+                connection,
+                "review_card",
+                (
+                    ("importance", "TEXT NOT NULL DEFAULT 'medium'"),
+                    ("importance_reason", "TEXT NOT NULL DEFAULT ''"),
+                ),
+            )
 
     def add_note(self, title, content, course="", now=None, analysis=None):
         name = (title or "").strip()
@@ -60,6 +81,8 @@ class KnowledgeStore:
             raise DomainError("笔记标题和内容不能为空")
         summary, keywords, sentences = analyze_text(text)
         cards = None
+        focus_points = []
+        optional_points = []
         if isinstance(analysis, dict):
             summary = str(analysis.get("summary") or summary).strip()
             keywords = [
@@ -71,49 +94,69 @@ class KnowledgeStore:
                 (
                     str(item.get("question") or "").strip(),
                     str(item.get("answer") or "").strip(),
+                    _normalize_importance(item.get("importance")),
+                    str(item.get("reason") or "").strip(),
                 )
                 for item in analysis.get("cards", [])
                 if isinstance(item, dict)
                 and str(item.get("question") or "").strip()
                 and str(item.get("answer") or "").strip()
             ]
+            focus_points = _text_list(analysis.get("focus_points"))
+            optional_points = _text_list(analysis.get("optional_points"))
         if not cards:
             cards = build_review_cards(keywords, sentences)
+        if not focus_points:
+            focus_points = [
+                question for question, _answer, importance, _reason in cards
+                if importance == "high"
+            ][:5]
+        if not optional_points:
+            optional_points = [
+                question for question, _answer, importance, _reason in cards
+                if importance == "low"
+            ][:5]
         with connect_database(self.db_path) as connection:
             cursor = connection.execute(
                 "INSERT INTO knowledge_note"
-                "(title, course, content, summary, keywords, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
+                "(title, course, content, summary, keywords, focus_points, "
+                "optional_points, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     name,
                     (course or "").strip(),
                     text,
                     summary,
                     "、".join(keywords),
+                    "、".join(focus_points),
+                    "、".join(optional_points),
                     now_or_default(now).strftime(DATETIME_FORMAT),
                 ),
             )
             note_id = cursor.lastrowid
             due_day = now_or_default(now).strftime(DATE_FORMAT)
-            for question, answer in cards:
+            for question, answer, importance, reason in cards:
                 connection.execute(
                     "INSERT INTO review_card"
-                    "(note_id, question, answer, next_review_at) VALUES (?, ?, ?, ?)",
-                    (note_id, question, answer, due_day),
+                    "(note_id, question, answer, importance, importance_reason, "
+                    "next_review_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (note_id, question, answer, importance, reason, due_day),
                 )
         return self.get_note(note_id)
 
     def get_note(self, note_id):
         with connect_database(self.db_path) as connection:
             row = connection.execute(
-                "SELECT * FROM knowledge_note WHERE note_id = ?", (int(note_id),)
+                "SELECT note_id, title, course, summary, keywords, focus_points, "
+                "optional_points, created_at FROM knowledge_note WHERE note_id = ?",
+                (int(note_id),),
             ).fetchone()
         return dict(row) if row else None
 
     def list_notes(self):
         with connect_database(self.db_path) as connection:
             rows = connection.execute(
-                "SELECT * FROM knowledge_note ORDER BY note_id DESC"
+                "SELECT note_id, title, course, summary, keywords, focus_points, "
+                "optional_points, created_at FROM knowledge_note ORDER BY note_id DESC"
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -125,7 +168,9 @@ class KnowledgeStore:
                 "FROM review_card rc JOIN knowledge_note kn "
                 "ON kn.note_id = rc.note_id "
                 "WHERE rc.next_review_at <= ? "
-                "ORDER BY rc.next_review_at, rc.card_id",
+                "ORDER BY rc.next_review_at, "
+                "CASE rc.importance WHEN 'high' THEN 0 "
+                "WHEN 'medium' THEN 1 ELSE 2 END, rc.card_id",
                 (target,),
             ).fetchall()
         return [dict(row) for row in rows]
@@ -296,6 +341,25 @@ def build_review_cards(keywords, sentences):
     cards = []
     for keyword in keywords[:3]:
         source = next((sentence for sentence in sentences if keyword in sentence), "")
-        question = source.replace(keyword, "____", 1) if source else "请解释：{}".format(keyword)
-        cards.append((question, keyword))
+        question = (
+            source.replace(keyword, "____", 1)
+            if source
+            else "请解释：{}".format(keyword)
+        )
+        cards.append((question, keyword, "medium", ""))
     return cards
+
+
+def _normalize_importance(value):
+    text = str(value or "").strip().lower()
+    if text in ("high", "重要", "重点", "must"):
+        return "high"
+    if text in ("low", "了解", "非重点", "optional"):
+        return "low"
+    return "medium"
+
+
+def _text_list(value):
+    if not isinstance(value, list):
+        return []
+    return [str(item).strip() for item in value if str(item).strip()][:8]

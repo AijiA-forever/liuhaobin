@@ -52,7 +52,7 @@ try {
     -ContentType "application/json; charset=utf-8" `
     -Body $requestBody `
     "http://127.0.0.1:8766/api/chat"
-  if ($chat.reply -ne "2") {
+  if (([string]$chat.reply).Trim() -notmatch "(^|\r?\n)2$") {
     throw "Calculator check failed: $($chat.reply)"
   }
 

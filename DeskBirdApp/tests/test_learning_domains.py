@@ -62,6 +62,37 @@ class LearningDomainsTest(unittest.TestCase):
         cards = self.knowledge_store.due_cards("2026-11-30")
         self.assertEqual("事务的原子性是什么？", cards[0]["question"])
 
+    def test_note_keeps_focus_levels_on_review_cards(self):
+        note = self.knowledge_store.add_note(
+            "数据库事务",
+            "事务具有原子性和隔离性。",
+            analysis={
+                "summary": "事务重点",
+                "keywords": ["事务", "隔离性"],
+                "focus_points": ["原子性与隔离性的区别"],
+                "optional_points": ["数据库发展历史"],
+                "cards": [
+                    {
+                        "question": "事务的原子性是什么？",
+                        "answer": "全部成功或全部失败",
+                        "importance": "high",
+                        "reason": "核心定义",
+                    },
+                    {
+                        "question": "事务有哪些扩展背景？",
+                        "answer": "补充材料",
+                        "importance": "low",
+                        "reason": "了解即可",
+                    },
+                ],
+            },
+            now=self.now,
+        )
+        self.assertIn("原子性", note["focus_points"])
+        cards = self.knowledge_store.due_cards("2026-11-30")
+        self.assertEqual("high", cards[0]["importance"])
+        self.assertEqual("核心定义", cards[0]["importance_reason"])
+
     def test_answer_card_schedules_next_review(self):
         self.knowledge_store.add_note(
             "测试",
@@ -103,6 +134,28 @@ class LearningDomainsTest(unittest.TestCase):
             now=self.now,
         )
         self.assertEqual("研究问题：问题\n方法：方法", paper["outline"])
+
+    def test_paper_turns_and_outline_updates_are_saved(self):
+        paper = self.reading_store.add_paper(
+            "动态阅读卡",
+            "摘要",
+            outline=["研究问题：原问题"],
+            now=self.now,
+        )
+        self.reading_store.add_turn(
+            paper["paper_id"],
+            "ask",
+            "核心方法是什么？",
+            "核心方法是图神经网络。",
+            now=self.now,
+        )
+        updated = self.reading_store.set_outline(
+            paper["paper_id"],
+            ["研究问题：原问题", "核心方法：图神经网络"],
+        )
+        self.assertIn("图神经网络", updated["outline"])
+        turns = self.reading_store.list_turns(paper["paper_id"])
+        self.assertEqual("核心方法是什么？", turns[0]["question"])
 
     def test_rejects_empty_task(self):
         with self.assertRaises(DomainError):

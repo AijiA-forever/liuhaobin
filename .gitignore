@@ -6,6 +6,7 @@ __pycache__/
 DeskBirdApp/data/*.json
 DeskBirdApp/data/**/*.json
 DeskBirdApp/data/*.pid
+DeskBirdApp/data/papers/
 AlphaSprint/.codex-finalizer/
 AlphaSprint/.chart-data-*/
 AlphaSprint/build/deck/

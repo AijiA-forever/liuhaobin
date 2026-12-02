@@ -20,7 +20,7 @@ body {
     linear-gradient(135deg, #f8f3e9, #ece7dc);
   font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
 }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 .shell { min-height: 100vh; display: grid; grid-template-columns: 220px 1fr; }
 .rail {
@@ -190,6 +190,23 @@ h1 { margin: 0; font-size: clamp(30px, 3.1vw, 48px); line-height: 1.14; letter-s
 }
 .study-form .full { grid-column: 1 / -1; }
 .study-form button { align-self: end; min-height: 38px; }
+.form-hint {
+  margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6;
+}
+.form-caption {
+  display: flex; align-items: center; gap: 12px; margin: 18px 0 10px;
+  color: var(--muted); font-size: 11px;
+}
+.form-caption::before, .form-caption::after {
+  content: ""; height: 1px; flex: 1; background: var(--line);
+}
+.priority-tag {
+  display: inline-block; margin: 2px 6px 2px 0; padding: 3px 7px;
+  border-radius: 99px; font-size: 9px; font-weight: 800;
+}
+.priority-tag.high { color: #9c3712; background: #ffe4d6; }
+.priority-tag.medium { color: #286354; background: #e2f1eb; }
+.priority-tag.low { color: #666b68; background: #eceae4; }
 .study-toolbar {
   display: flex; gap: 10px; align-items: end; flex-wrap: wrap;
   margin-bottom: 18px;
@@ -211,6 +228,53 @@ h1 { margin: 0; font-size: clamp(30px, 3.1vw, 48px); line-height: 1.14; letter-s
   white-space: pre-wrap; word-break: break-word; background: #f3eee5;
   color: var(--ink); font: 11px/1.55 "Microsoft YaHei", sans-serif;
 }
+.paper-workspace {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, .75fr);
+  min-height: 640px; overflow: hidden; border: 1px solid var(--line);
+  border-radius: 18px; background: #f8f4ec;
+}
+.paper-preview-pane {
+  display: flex; min-width: 0; min-height: 640px; flex-direction: column;
+  border-right: 1px solid var(--line); background: #e9e5dc;
+}
+.paper-pane-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--card);
+}
+.paper-pane-head h3 { margin: 3px 0 0; font-size: 17px; }
+.paper-pane-head .ghost { padding: 7px 10px; text-decoration: none; }
+.paper-preview-empty {
+  display: grid; min-height: 560px; place-items: center; padding: 24px;
+  color: var(--muted); font-size: 12px; text-align: center;
+}
+.paper-preview-pane iframe {
+  width: 100%; min-height: 560px; flex: 1; border: 0; background: white;
+}
+.paper-side-pane { min-width: 0; padding: 16px; background: var(--card); }
+.reading-tool-tabs { display: flex; width: 100%; margin-bottom: 14px; }
+.reading-tool-tabs button { flex: 1; }
+.reading-tool-pane { display: none; }
+.reading-tool-pane.active { display: block; }
+.paper-chat-log {
+  display: grid; align-content: start; gap: 9px; max-height: 410px;
+  overflow: auto; padding: 2px 2px 12px;
+}
+.paper-turn { padding: 10px 11px; border-radius: 11px; background: #f1ede5; }
+.paper-turn.user { background: #e6efe9; }
+.paper-turn strong { display: block; margin-bottom: 5px; color: var(--teal); font-size: 10px; }
+.paper-turn p { margin: 0; white-space: pre-wrap; color: var(--ink); font-size: 11px; line-height: 1.6; }
+.reading-question-form { display: grid; gap: 8px; }
+.reading-question-form textarea {
+  width: 100%; resize: vertical; padding: 10px 11px; border: 1px solid var(--line);
+  border-radius: 10px; background: #fff; color: var(--ink); line-height: 1.55;
+}
+.translation-result, .paper-active-outline {
+  margin: 12px 0 0; padding: 12px; overflow: auto; border: 1px solid var(--line);
+  border-radius: 11px; background: #f4efe7; color: var(--ink);
+  white-space: pre-wrap; word-break: break-word; font: 11px/1.65 "Microsoft YaHei", sans-serif;
+}
+.paper-active-outline { max-height: 450px; }
+.paper-notes { margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.6; white-space: pre-wrap; }
 .study-actions { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
 .study-actions button {
   border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px;
@@ -304,6 +368,8 @@ h1 { margin: 0; font-size: clamp(30px, 3.1vw, 48px); line-height: 1.14; letter-s
   .schedule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .study-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .focus-board { grid-template-columns: 1fr; }
+  .paper-workspace { grid-template-columns: 1fr; }
+  .paper-preview-pane { border-right: 0; border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 680px) {
   main { padding: 22px 14px; }

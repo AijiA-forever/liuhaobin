@@ -1,4 +1,6 @@
+import base64
 import datetime
+import io
 import json
 import os
 import shutil
@@ -6,7 +8,10 @@ import tempfile
 import threading
 import unittest
 import urllib.request
+import zipfile
+from unittest import mock
 
+from pypdf import PdfWriter
 from app import create_agent
 from web_server import AppState, create_server
 
@@ -199,6 +204,31 @@ class WebServerTest(unittest.TestCase):
         _, overview = self.request("/api/knowledge/overview")
         self.assertGreaterEqual(len(overview["cards"]), 1)
 
+    def test_import_docx_to_review_cards(self):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w") as archive:
+            archive.writestr(
+                "word/document.xml",
+                '<w:document xmlns:w="urn:w"><w:body>'
+                "<w:p><w:r><w:t>黑盒测试关注输入输出。</w:t></w:r></w:p>"
+                "<w:p><w:r><w:t>白盒测试关注代码结构。</w:t></w:r></w:p>"
+                "</w:body></w:document>",
+            )
+        status, created = self.request(
+            "/api/knowledge/import-document",
+            "POST",
+            {
+                "filename": "软件测试.docx",
+                "course": "软件工程",
+                "data_base64": base64.b64encode(output.getvalue()).decode("ascii"),
+            },
+        )
+        self.assertEqual(201, status)
+        self.assertEqual("软件测试", created["note"]["title"])
+        self.assertGreater(created["source"]["character_count"], 0)
+        _, overview = self.request("/api/knowledge/overview")
+        self.assertGreaterEqual(len(overview["cards"]), 1)
+
     def test_generate_exam_tasks(self):
         _, created = self.request(
             "/api/time/exams",
@@ -233,6 +263,59 @@ class WebServerTest(unittest.TestCase):
         )
         self.assertEqual(201, status)
         self.assertIn("方法：", data["paper"]["outline"])
+
+    def test_import_pdf_and_serve_range_preview(self):
+        output = io.BytesIO()
+        writer = PdfWriter()
+        writer.add_blank_page(width=300, height=400)
+        writer.write(output)
+        status, data = self.request(
+            "/api/reading/import-pdf",
+            "POST",
+            {
+                "filename": "测试论文.pdf",
+                "title": "PDF 导入测试",
+                "data_base64": base64.b64encode(output.getvalue()).decode("ascii"),
+            },
+        )
+        self.assertEqual(201, status)
+        paper_id = data["paper"]["paper_id"]
+        self.assertEqual("测试论文.pdf", data["paper"]["file_name"])
+        request = urllib.request.Request(
+            self.base + "/api/reading/papers/{}/file".format(paper_id),
+            headers={"Range": "bytes=0-3"},
+        )
+        with urllib.request.urlopen(request, timeout=3) as response:
+            self.assertEqual(206, response.status)
+            self.assertEqual(b"%PDF", response.read())
+
+    def test_paper_question_endpoint_updates_outline_and_history(self):
+        paper = self.state.reading_store.add_paper(
+            "问答测试",
+            "测试摘要",
+            outline=["研究问题：原问题"],
+            extracted_text="论文正文说明主动提醒可以减少遗忘。",
+        )
+        self.state.agent.mode = "llm"
+        response = {
+            "answer": "主动提醒可以减少遗忘。",
+            "outline": ["研究问题：原问题", "主要结果：减少遗忘"],
+        }
+        with mock.patch(
+            "web_server.llm_features.answer_paper_question",
+            return_value=response,
+        ):
+            status, data = self.request(
+                "/api/reading/papers/{}/ask".format(paper["paper_id"]),
+                "POST",
+                {"question": "结论是什么？"},
+            )
+        self.assertEqual(200, status)
+        self.assertIn("减少遗忘", data["paper"]["outline"])
+        self.assertEqual(
+            1,
+            len(self.state.reading_store.list_turns(paper["paper_id"])),
+        )
 
     def test_conversation_history_persists(self):
         self.request("/api/chat", "POST", {"message": "我叫刘浩彬"})

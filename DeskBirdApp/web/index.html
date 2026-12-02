@@ -202,13 +202,23 @@
       <section class="view" id="view-knowledge">
         <div class="wide-panel study-panel">
           <div class="section-head">
-            <div><span class="label">知识域</span><h2>从课程笔记生成间隔复习卡</h2></div>
+            <div><span class="label">知识域</span><h2>导入课件，生成分层复习卡与错题</h2></div>
           </div>
+          <form class="study-form" id="note-import-form">
+            <label>资料标题<input name="title" placeholder="留空则使用文件名"></label>
+            <label>课程<input name="course" placeholder="数据库原理"></label>
+            <label class="full">课程 PPT 或 Word
+              <input name="file" type="file" accept=".pptx,.docx,.txt,.md" required>
+            </label>
+            <button class="primary" type="submit">导入并生成重点复习卡</button>
+            <p class="form-hint full">支持新版 .pptx、.docx、.txt、.md。DeepSeek 会标出重点、一般和了解层级，并解释每个层级的原因。</p>
+          </form>
+          <div class="form-caption"><span>也可以直接粘贴文字</span></div>
           <form class="study-form knowledge-form" id="note-form">
             <label>笔记标题<input name="title" required placeholder="数据库事务"></label>
             <label>课程<input name="course" placeholder="数据库原理"></label>
             <label class="full">课程内容<textarea name="content" rows="7" required placeholder="粘贴本节课笔记或知识点。"></textarea></label>
-            <button class="primary" type="submit">生成摘要和复习卡</button>
+            <button class="primary" type="submit">从文字生成复习卡</button>
           </form>
           <div class="study-columns">
             <div><h3>课程笔记</h3><div class="study-list" id="note-list"></div></div>
@@ -218,6 +228,15 @@
             <div class="section-head compact">
               <div><span class="label">错题与薄弱点</span><h2>复习卡答错和手录错题会一起进入排名</h2></div>
             </div>
+            <form class="study-form" id="mistake-import-form">
+              <label>课程<input name="course" placeholder="数据库原理"></label>
+              <label class="full">已有错题文档
+                <input name="file" type="file" accept=".pptx,.docx,.txt,.md" required>
+              </label>
+              <button class="primary" type="submit">从文档提取错题</button>
+              <p class="form-hint full">只提取材料中明确存在的题目与答案，不会把普通课件正文编成错题。</p>
+            </form>
+            <div class="form-caption"><span>或者手动补录一道错题</span></div>
             <form class="study-form mistake-form" id="mistake-form">
               <label>课程<input name="course" placeholder="数据库原理"></label>
               <label>知识点<input name="topic" required placeholder="事务"></label>
@@ -238,8 +257,55 @@
       <section class="view" id="view-reading">
         <div class="wide-panel study-panel">
           <div class="section-head">
-            <div><span class="label">阅读域</span><h2>论文队列与结构化阅读提纲</h2></div>
+            <div><span class="label">阅读域</span><h2>原 PDF、辅助问答与动态阅读卡</h2></div>
           </div>
+          <form class="study-form" id="paper-import-form">
+            <label>论文标题<input name="title" placeholder="留空则读取 PDF 标题或文件名"></label>
+            <label>作者<input name="authors"></label>
+            <label>年份<input name="year"></label>
+            <label class="full">论文 PDF<input name="file" type="file" accept=".pdf,application/pdf" required></label>
+            <button class="primary" type="submit">导入 PDF 并生成阅读卡</button>
+            <p class="form-hint full">DeepSeek 会生成研究问题、方法、实验、结果、贡献与局限；后续提问会同步优化阅读卡。</p>
+          </form>
+          <div class="paper-workspace" id="paper-workspace">
+            <div class="paper-preview-pane">
+              <div class="paper-pane-head">
+                <div><span class="label">原文预览</span><h3 id="paper-preview-title">尚未选择论文</h3></div>
+                <a class="ghost hidden" id="open-pdf" href="#" target="_blank" rel="noopener">新窗口打开</a>
+              </div>
+              <div class="paper-preview-empty" id="paper-preview-empty">从下方论文队列选择一篇 PDF 开始阅读。</div>
+              <iframe class="hidden" id="paper-preview" title="论文 PDF 预览"></iframe>
+            </div>
+            <aside class="paper-side-pane">
+              <div class="segmented reading-tool-tabs" id="reading-tool-tabs">
+                <button class="active" type="button" data-reading-tool="ask">向论文提问</button>
+                <button type="button" data-reading-tool="translate">翻译原文</button>
+                <button type="button" data-reading-tool="card">阅读卡</button>
+              </div>
+              <section class="reading-tool-pane active" data-reading-pane="ask">
+                <div class="paper-chat-log" id="paper-chat-log">
+                  <div class="empty">选择论文后，可以追问方法、公式、实验结果或局限。</div>
+                </div>
+                <form class="reading-question-form" id="paper-ask-form">
+                  <textarea name="question" rows="3" required placeholder="例如：这篇论文的核心创新是什么？实验是否充分？"></textarea>
+                  <button class="primary" type="submit">提问并更新阅读卡</button>
+                </form>
+              </section>
+              <section class="reading-tool-pane" data-reading-pane="translate">
+                <form class="reading-question-form" id="paper-translate-form">
+                  <textarea name="text" rows="6" required placeholder="在 PDF 中选中原文并粘贴到这里，DeepSeek 会结合论文上下文翻译。"></textarea>
+                  <button class="primary" type="submit">翻译选中原文</button>
+                </form>
+                <pre class="translation-result hidden" id="paper-translation"></pre>
+              </section>
+              <section class="reading-tool-pane" data-reading-pane="card">
+                <p class="form-hint">每次论文问答后，结构化阅读卡会自动吸收新的理解。</p>
+                <pre class="paper-active-outline" id="paper-active-outline">尚未选择论文。</pre>
+                <div class="paper-notes" id="paper-active-notes"></div>
+              </section>
+            </aside>
+          </div>
+          <div class="form-caption"><span>或者只录入摘要生成基础提纲</span></div>
           <form class="study-form reading-form" id="paper-form">
             <label>论文标题<input name="title" required></label>
             <label>作者<input name="authors"></label>

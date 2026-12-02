@@ -7,14 +7,16 @@ import os
 import re
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from app import APP_ROOT, APP_VERSION, create_agent
 from conflict import ConflictChecker
+from content_importer import decode_upload, extract_material_text, extract_pdf_text
 from knowledge_hub import KnowledgeStore
 from notice_parser import NoticeParser
-from reading_hub import ReadingStore
+from reading_hub import ReadingStore, build_paper_outline
 from study_common import DomainError
 from time_hub import TimeStore
 import llm
@@ -39,6 +41,8 @@ class AppState:
         self.time_store = TimeStore(learning_db)
         self.knowledge_store = KnowledgeStore(learning_db)
         self.reading_store = ReadingStore(learning_db)
+        self.papers_dir = os.path.join(os.path.dirname(learning_db), "papers")
+        os.makedirs(self.papers_dir, exist_ok=True)
         self.clock = clock or datetime.datetime.now
         self._events = []
         self._next_event_id = 1
@@ -114,6 +118,92 @@ class AppState:
         except llm.LLMError:
             return None
 
+    def analyze_pdf_paper(self, title, text):
+        if self.agent.mode != "llm" or not str(text or "").strip():
+            return None
+        try:
+            return llm_features.analyze_pdf_paper(title, text)
+        except llm.LLMError:
+            return None
+
+    def extract_mistakes(self, text, course="", source_title=""):
+        if self.agent.mode != "llm":
+            raise DomainError("自动提取错题需要先配置大模型 API")
+        try:
+            return llm_features.extract_mistakes(text, course, source_title)
+        except llm.LLMError as error:
+            raise DomainError("自动提取错题失败：{}".format(error))
+
+    def save_paper_pdf(self, data):
+        stored_name = "{}.pdf".format(uuid.uuid4().hex)
+        path = os.path.join(self.papers_dir, stored_name)
+        with open(path, "wb") as handle:
+            handle.write(data)
+        return stored_name
+
+    def paper_file_path(self, paper_id):
+        paper = self.reading_store.get_paper(int(paper_id))
+        if not paper or not paper.get("file_path"):
+            return None
+        root = os.path.realpath(self.papers_dir)
+        path = os.path.realpath(os.path.join(root, paper["file_path"]))
+        if os.path.commonpath((root, path)) != root or not os.path.isfile(path):
+            return None
+        return paper, path
+
+    def ask_paper(self, paper_id, question):
+        paper = self.reading_store.get_paper(int(paper_id))
+        if not paper:
+            raise DomainError("没有找到该论文")
+        if not paper.get("extracted_text"):
+            raise DomainError("该 PDF 没有可检索文字，无法进行模型问答")
+        if self.agent.mode != "llm":
+            raise DomainError("论文问答需要先配置大模型 API")
+        history = self.reading_store.list_turns(int(paper_id), limit=10)
+        try:
+            result = llm_features.answer_paper_question(
+                paper["title"],
+                paper["extracted_text"],
+                paper["outline"],
+                history,
+                question,
+            )
+        except llm.LLMError as error:
+            raise DomainError("论文问答失败：{}".format(error))
+        turn = self.reading_store.add_turn(
+            int(paper_id), "ask", question, result["answer"], now=self.clock()
+        )
+        if result["outline"]:
+            paper = self.reading_store.set_outline(int(paper_id), result["outline"])
+        return {
+            "answer": result["answer"],
+            "turn": turn,
+            "paper": self.reading_store.public_paper(paper),
+        }
+
+    def translate_paper(self, paper_id, selected_text):
+        paper = self.reading_store.get_paper(int(paper_id))
+        if not paper:
+            raise DomainError("没有找到该论文")
+        if not paper.get("extracted_text"):
+            raise DomainError("该 PDF 没有可检索文字，无法辅助翻译")
+        if self.agent.mode != "llm":
+            raise DomainError("论文翻译需要先配置大模型 API")
+        try:
+            translated = llm_features.translate_paper_text(
+                paper["extracted_text"], selected_text
+            )
+        except llm.LLMError as error:
+            raise DomainError("论文翻译失败：{}".format(error))
+        turn = self.reading_store.add_turn(
+            int(paper_id),
+            "translate",
+            selected_text,
+            translated,
+            now=self.clock(),
+        )
+        return {"translation": translated, "turn": turn}
+
 
 def create_server(state, host="127.0.0.1", port=0):
     class Handler(BaseHTTPRequestHandler):
@@ -179,6 +269,34 @@ def create_server(state, host="127.0.0.1", port=0):
             if path == "/api/reading/overview":
                 self._json({"papers": self.app_state.reading_store.list_papers()})
                 return
+            paper_file_match = re.fullmatch(r"/api/reading/papers/(\d+)/file", path)
+            if paper_file_match:
+                resolved = self.app_state.paper_file_path(
+                    int(paper_file_match.group(1))
+                )
+                if resolved is None:
+                    self._json({"error": "没有找到该论文的 PDF 文件"}, status=404)
+                    return
+                paper, file_path = resolved
+                self._pdf(paper, file_path)
+                return
+            paper_match = re.fullmatch(r"/api/reading/papers/(\d+)", path)
+            if paper_match:
+                paper = self.app_state.reading_store.get_paper(
+                    int(paper_match.group(1))
+                )
+                if not paper:
+                    self._json({"error": "没有找到该论文"}, status=404)
+                    return
+                self._json(
+                    {
+                        "paper": self.app_state.reading_store.public_paper(paper),
+                        "turns": self.app_state.reading_store.list_turns(
+                            paper["paper_id"]
+                        ),
+                    }
+                )
+                return
             if path == "/":
                 self._file("index.html", "text/html; charset=utf-8")
                 return
@@ -196,6 +314,21 @@ def create_server(state, host="127.0.0.1", port=0):
                 return
             if path == "/styles.css":
                 self._file("styles.css", "text/css; charset=utf-8")
+                return
+            self._json({"error": "not found"}, status=404)
+
+        def do_HEAD(self):
+            path = urlparse(self.path).path
+            paper_file_match = re.fullmatch(r"/api/reading/papers/(\d+)/file", path)
+            if paper_file_match:
+                resolved = self.app_state.paper_file_path(
+                    int(paper_file_match.group(1))
+                )
+                if resolved is None:
+                    self._json({"error": "没有找到该论文的 PDF 文件"}, status=404)
+                    return
+                paper, file_path = resolved
+                self._pdf(paper, file_path, head_only=True)
                 return
             self._json({"error": "not found"}, status=404)
 
@@ -327,6 +460,34 @@ def create_server(state, host="127.0.0.1", port=0):
                     )
                     self._json({"note": note}, status=201)
                     return
+                if path == "/api/knowledge/import-document":
+                    filename = str(body.get("filename") or "").strip()
+                    content = extract_material_text(
+                        filename,
+                        decode_upload(body.get("data_base64")),
+                    )
+                    default_title = os.path.splitext(os.path.basename(filename))[0]
+                    title = str(body.get("title") or default_title or "课程资料").strip()
+                    course = str(body.get("course") or "").strip()
+                    analysis = self.app_state.analyze_note(title, content)
+                    note = self.app_state.knowledge_store.add_note(
+                        title,
+                        content,
+                        course,
+                        analysis=analysis,
+                    )
+                    self._json(
+                        {
+                            "note": note,
+                            "source": {
+                                "filename": filename,
+                                "character_count": len(content),
+                            },
+                            "ai_used": analysis is not None,
+                        },
+                        status=201,
+                    )
+                    return
                 if path == "/api/knowledge/mistakes":
                     mistake = self.app_state.knowledge_store.add_mistake(
                         body.get("question"),
@@ -338,6 +499,39 @@ def create_server(state, host="127.0.0.1", port=0):
                         now=self.app_state.clock(),
                     )
                     self._json({"mistake": mistake}, status=201)
+                    return
+                if path == "/api/knowledge/import-mistakes":
+                    filename = str(body.get("filename") or "").strip()
+                    content = extract_material_text(
+                        filename,
+                        decode_upload(body.get("data_base64")),
+                    )
+                    course = str(body.get("course") or "").strip()
+                    items = self.app_state.extract_mistakes(
+                        content,
+                        course,
+                        os.path.splitext(os.path.basename(filename))[0],
+                    )
+                    created = [
+                        self.app_state.knowledge_store.add_mistake(
+                            item["question"],
+                            item["correct_answer"],
+                            item.get("my_answer", ""),
+                            course,
+                            item["topic"],
+                            item.get("explanation", ""),
+                            now=self.app_state.clock(),
+                        )
+                        for item in items
+                    ]
+                    self._json(
+                        {
+                            "mistakes": created,
+                            "count": len(created),
+                            "source": {"filename": filename},
+                        },
+                        status=201,
+                    )
                     return
                 if path == "/api/time/exams":
                     exam = self.app_state.time_store.add_exam(
@@ -364,7 +558,71 @@ def create_server(state, host="127.0.0.1", port=0):
                         body.get("notes", ""),
                         outline=outline,
                     )
-                    self._json({"paper": paper}, status=201)
+                    self._json(
+                        {
+                            "paper": self.app_state.reading_store.public_paper(paper)
+                        },
+                        status=201,
+                    )
+                    return
+                if path == "/api/reading/import-pdf":
+                    filename = os.path.basename(
+                        str(body.get("filename") or "paper.pdf")
+                    )
+                    data = decode_upload(body.get("data_base64"))
+                    extracted = extract_pdf_text(data)
+                    stored_name = self.app_state.save_paper_pdf(data)
+                    default_title = os.path.splitext(filename)[0]
+                    title = str(
+                        body.get("title")
+                        or extracted.get("title")
+                        or default_title
+                        or "导入论文"
+                    ).strip()
+                    text = extracted["text"]
+                    analysis = self.app_state.analyze_pdf_paper(title, text)
+                    outline = (
+                        analysis["outline"]
+                        if analysis
+                        else build_paper_outline(text)
+                    )
+                    notes = ""
+                    if analysis:
+                        if analysis["key_terms"]:
+                            notes += "关键词：" + "、".join(analysis["key_terms"])
+                        if analysis["reading_questions"]:
+                            if notes:
+                                notes += "\n"
+                            notes += "阅读验证问题：\n" + "\n".join(
+                                "- " + item for item in analysis["reading_questions"]
+                            )
+                    paper = self.app_state.reading_store.add_paper(
+                        title,
+                        text[:1500] or "已上传 PDF，但未提取到可用文字。",
+                        body.get("authors", ""),
+                        body.get("venue", ""),
+                        body.get("year", ""),
+                        notes,
+                        outline=outline,
+                        file_name=filename,
+                        file_path=stored_name,
+                        page_count=extracted["page_count"],
+                        extracted_text=text,
+                    )
+                    warning = ""
+                    if not text:
+                        warning = "PDF 可能是扫描件，已保留预览，但无法生成正文阅读卡。"
+                    elif analysis is None:
+                        warning = "模型未完成分析，已使用本地规则生成基础提纲。"
+                    self._json(
+                        {
+                            "paper": self.app_state.reading_store.public_paper(paper),
+                            "ai_used": analysis is not None,
+                            "character_count": len(text),
+                            "warning": warning,
+                        },
+                        status=201,
+                    )
                     return
                 task_match = re.fullmatch(r"/api/time/tasks/(\d+)/done", path)
                 if task_match:
@@ -440,7 +698,39 @@ def create_server(state, host="127.0.0.1", port=0):
                     paper = self.app_state.reading_store.set_paper_status(
                         int(paper_match.group(1)), body.get("status")
                     )
-                    self._json({"paper": paper})
+                    self._json(
+                        {"paper": self.app_state.reading_store.public_paper(paper)}
+                    )
+                    return
+                ask_match = re.fullmatch(
+                    r"/api/reading/papers/(\d+)/ask", path
+                )
+                if ask_match:
+                    question = str(body.get("question") or "").strip()
+                    if not question:
+                        self._json({"error": "问题不能为空"}, status=400)
+                        return
+                    self._json(
+                        self.app_state.ask_paper(
+                            int(ask_match.group(1)),
+                            question,
+                        )
+                    )
+                    return
+                translate_match = re.fullmatch(
+                    r"/api/reading/papers/(\d+)/translate", path
+                )
+                if translate_match:
+                    selected_text = str(body.get("text") or "").strip()
+                    if not selected_text:
+                        self._json({"error": "请粘贴需要翻译的原文"}, status=400)
+                        return
+                    self._json(
+                        self.app_state.translate_paper(
+                            int(translate_match.group(1)),
+                            selected_text,
+                        )
+                    )
                     return
             except (DomainError, ValueError, TypeError) as error:
                 self._json({"error": str(error)}, status=400)
@@ -489,6 +779,56 @@ def create_server(state, host="127.0.0.1", port=0):
             with open(path, "rb") as handle:
                 body = handle.read()
             self._send(200, content_type, body)
+
+        def _pdf(self, paper, path, head_only=False):
+            size = os.path.getsize(path)
+            start = 0
+            end = size - 1
+            range_header = self.headers.get("Range") or ""
+            match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
+            status = 200
+            if match:
+                start_text, end_text = match.groups()
+                if start_text:
+                    start = int(start_text)
+                    end = int(end_text) if end_text else end
+                elif end_text:
+                    start = max(0, size - int(end_text))
+                if start >= size or start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", "bytes */{}".format(size))
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                end = min(end, size - 1)
+                status = 206
+            length = end - start + 1
+            filename = paper.get("file_name") or "{}.pdf".format(paper["title"])
+            disposition = "inline; filename=\"paper.pdf\"; filename*=UTF-8''{}".format(
+                quote(filename)
+            )
+            self.send_response(status)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(length))
+            self.send_header("Content-Disposition", disposition)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Cache-Control", "private, max-age=0")
+            if status == 206:
+                self.send_header(
+                    "Content-Range", "bytes {}-{}/{}".format(start, end, size)
+                )
+            self.end_headers()
+            if head_only:
+                return
+            with open(path, "rb") as handle:
+                handle.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = handle.read(min(64 * 1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
 
         def _json(self, payload, status=200):
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
