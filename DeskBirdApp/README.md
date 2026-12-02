@@ -114,7 +114,7 @@ DESKBIRD_LLM_MODEL=gpt-4o-mini
 
 | 平台 | Base URL 示例 | 模型示例 | 说明 |
 | --- | --- | --- | --- |
-| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` | 通常为低价付费，需确认账户额度 |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-flash` | 接口模型 ID 示例；通常为低价付费，需确认账户额度 |
 | 阿里云百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` | 新用户常有免费额度，以控制台为准 |
 | 智谱开放平台 | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` | 部分轻量模型曾有免费方案，以控制台为准 |
 | 硅基流动 | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-7B-Instruct` | 部分开源模型提供免费额度，以控制台为准 |
