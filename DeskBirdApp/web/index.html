@@ -207,11 +207,11 @@
           <form class="study-form" id="note-import-form">
             <label>资料标题<input name="title" placeholder="留空则使用文件名"></label>
             <label>课程<input name="course" placeholder="数据库原理"></label>
-            <label class="full">课程 PPT 或 Word
-              <input name="file" type="file" accept=".pptx,.docx,.txt,.md" required>
+            <label class="full">课程 PPT、Word 或 PDF
+              <input name="file" type="file" accept=".pdf,.pptx,.docx,.txt,.md,application/pdf" required>
             </label>
             <button class="primary" type="submit">导入并生成重点复习卡</button>
-            <p class="form-hint full">支持新版 .pptx、.docx、.txt、.md。DeepSeek 会标出重点、一般和了解层级，并解释每个层级的原因。</p>
+            <p class="form-hint full">支持新版 .pdf、.pptx、.docx、.txt、.md。DeepSeek 会标出重点、一般和了解层级，并解释每个层级的原因。</p>
           </form>
           <div class="form-caption"><span>也可以直接粘贴文字</span></div>
           <form class="study-form knowledge-form" id="note-form">
@@ -231,7 +231,7 @@
             <form class="study-form" id="mistake-import-form">
               <label>课程<input name="course" placeholder="数据库原理"></label>
               <label class="full">已有错题文档
-                <input name="file" type="file" accept=".pptx,.docx,.txt,.md" required>
+                <input name="file" type="file" accept=".pdf,.pptx,.docx,.txt,.md,application/pdf" required>
               </label>
               <button class="primary" type="submit">从文档提取错题</button>
               <p class="form-hint full">只提取材料中明确存在的题目与答案，不会把普通课件正文编成错题。</p>

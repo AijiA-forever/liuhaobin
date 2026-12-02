@@ -1,7 +1,9 @@
 import io
 import unittest
 import zipfile
+from unittest import mock
 
+import content_importer
 from content_importer import extract_material_text
 from study_common import DomainError
 
@@ -50,6 +52,15 @@ class ContentImporterTest(unittest.TestCase):
     def test_rejects_legacy_powerpoint(self):
         with self.assertRaises(DomainError):
             extract_material_text("旧课件.ppt", b"not-a-zip")
+
+    def test_extracts_pdf_material_text(self):
+        with mock.patch.object(
+            content_importer,
+            "extract_pdf_text",
+            return_value={"title": "", "page_count": 3, "text": "PDF 课件正文"},
+        ):
+            text = extract_material_text("课程资料.pdf", b"%PDF-test")
+        self.assertEqual("PDF 课件正文", text)
 
 
 if __name__ == "__main__":

@@ -38,12 +38,14 @@ def extract_material_text(filename, data):
         text = _extract_docx(data)
     elif suffix == ".pptx":
         text = _extract_pptx(data)
+    elif suffix == ".pdf":
+        text = extract_pdf_text(data)["text"]
     elif suffix in (".txt", ".md"):
         text = _decode_text(data)
     elif suffix in (".doc", ".ppt"):
         raise DomainError("暂不支持旧版 .doc/.ppt，请另存为 .docx 或 .pptx")
     else:
-        raise DomainError("课程资料只支持 .docx、.pptx、.txt 和 .md")
+        raise DomainError("课程资料只支持 .pdf、.docx、.pptx、.txt 和 .md")
     cleaned = _clean_text(text)
     if not cleaned:
         raise DomainError("没有从文档中提取到可读文字")

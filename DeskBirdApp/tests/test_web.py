@@ -229,6 +229,28 @@ class WebServerTest(unittest.TestCase):
         _, overview = self.request("/api/knowledge/overview")
         self.assertGreaterEqual(len(overview["cards"]), 1)
 
+    def test_import_pdf_to_review_cards(self):
+        with mock.patch(
+            "content_importer.extract_pdf_text",
+            return_value={
+                "title": "PDF 课件",
+                "page_count": 2,
+                "text": "黑盒测试关注输入输出。白盒测试关注代码结构。",
+            },
+        ):
+            status, created = self.request(
+                "/api/knowledge/import-document",
+                "POST",
+                {
+                    "filename": "软件测试课件.pdf",
+                    "course": "软件工程",
+                    "data_base64": base64.b64encode(b"%PDF-test").decode("ascii"),
+                },
+            )
+        self.assertEqual(201, status)
+        self.assertEqual("软件测试课件", created["note"]["title"])
+        self.assertGreater(created["source"]["character_count"], 0)
+
     def test_generate_exam_tasks(self):
         _, created = self.request(
             "/api/time/exams",
